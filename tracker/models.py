@@ -573,3 +573,27 @@ class Connection(models.Model):
     def ordered(a, b):
         """Return (low, high) ordered by pk for canonical storage."""
         return (a, b) if a.pk < b.pk else (b, a)
+
+
+class OIDCIdentity(models.Model):
+    """Ties a single sign-on login (e.g. Authelia) to a Waypoint account.
+    Matched by the provider's issuer + subject ("sub"), which never changes
+    for a given person — not by username or email, which can."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="oidc_identities")
+    issuer = models.CharField(max_length=255)
+    subject = models.CharField(max_length=255)
+    # As the provider reported them when connected — for display only.
+    email = models.EmailField(blank=True)
+    username = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_login_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "single sign-on identity"
+        constraints = [
+            models.UniqueConstraint(fields=["issuer", "subject"], name="oidc_identity_unique_subject"),
+            models.UniqueConstraint(fields=["user", "issuer"], name="oidc_identity_one_per_provider"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} ↔ {self.username or self.subject}"

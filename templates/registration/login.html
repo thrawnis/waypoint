@@ -8,6 +8,18 @@
       <h1 class="text-2xl font-bold text-slate-900 mb-1">Welcome back</h1>
       <p class="text-sm text-slate-500 mb-6">Sign in to add or edit waypoints.</p>
 
+      {% if not LOCAL_LOGIN_ENABLED %}
+      {% if OIDC_ENABLED %}
+      <a href="{% url 'oidc_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
+         class="w-full flex items-center justify-center gap-2 {% if LOCAL_LOGIN_ENABLED %}bg-white border border-slate-200 hover:border-slate-300 text-slate-700{% else %}bg-brand hover:bg-brand-dark text-white{% endif %}
+                font-semibold py-2.5 rounded-lg transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+        </svg>
+        Sign in with {{ OIDC_PROVIDER_NAME }}
+      </a>
+      {% endif %}
+      {% else %}
       <form method="post" class="space-y-4">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
@@ -41,11 +53,22 @@
                      font-semibold py-2.5 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
         🔑 Sign in with a passkey
       </button>
+      {% if OIDC_ENABLED %}<div class="mt-3">{% if OIDC_ENABLED %}
+      <a href="{% url 'oidc_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
+         class="w-full flex items-center justify-center gap-2 {% if LOCAL_LOGIN_ENABLED %}bg-white border border-slate-200 hover:border-slate-300 text-slate-700{% else %}bg-brand hover:bg-brand-dark text-white{% endif %}
+                font-semibold py-2.5 rounded-lg transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+        </svg>
+        Sign in with {{ OIDC_PROVIDER_NAME }}
+      </a>
+      {% endif %}</div>{% endif %}
 
       <p class="text-sm text-slate-500 text-center mt-5">
         No account?
         <a href="{% url 'register' %}" class="text-brand font-medium hover:underline">Register</a>
       </p>
+      {% endif %}
     </div>
   </div>
 </div>
@@ -56,6 +79,7 @@
   const NEXT = '{{ next|escapejs }}';
   const btn = document.getElementById('passkey-login-btn');
   const errEl = document.getElementById('passkey-login-error');
+  if (!btn) return;   // single sign-on only: no passkey button
 
   if (!window.PublicKeyCredential) {
     btn.classList.add('hidden');

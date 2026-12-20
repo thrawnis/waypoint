@@ -219,8 +219,16 @@
       Authenticator or Authy. Either one is enough to sign in; it's optional for regular members
       and required for admins.
     </p>
+    {% if OIDC_ENABLED %}
+    <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+      <strong>Single sign-on:</strong> you can sign in with your <strong>{{ OIDC_PROVIDER_NAME }}</strong>
+      account. If you already had a Waypoint account, sign in the usual way once, then use
+      <strong>Connect {{ OIDC_PROVIDER_NAME }}</strong> on the Account security page. If
+      {{ OIDC_PROVIDER_NAME }} already asked for your second factor, Waypoint won't ask again.
+    </p>
+    {% endif %}
     <div class="mt-3 text-sm">
-      <a href="{% url 'two_factor_settings' %}" class="font-semibold text-brand hover:underline">Two-factor settings →</a>
+      <a href="{% url 'two_factor_settings' %}" class="font-semibold text-brand hover:underline">Account security →</a>
     </div>
   </section>
 

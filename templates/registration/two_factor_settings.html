@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Two-factor auth – Waypoint{% endblock %}
+{% block title %}Account security – Waypoint{% endblock %}
 
 {% block content %}
 <div class="max-w-md mx-auto space-y-5">
@@ -7,6 +7,43 @@
   <p class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
     Two-factor authentication is required for admin accounts — set up at least one method below.
   </p>
+  {% endif %}
+
+  {% if OIDC_ENABLED %}
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-6 py-5 border-b border-slate-100">
+      <h1 class="text-lg font-bold text-slate-900">Single sign-on</h1>
+    </div>
+    <div class="px-6 py-5 text-sm text-slate-600">
+      {% if sso_identity %}
+      <p class="flex items-center gap-2 mb-3 flex-wrap">
+        <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">✓ Connected</span>
+        {{ OIDC_PROVIDER_NAME }}{% if sso_identity.username %} as <strong>{{ sso_identity.username }}</strong>{% endif %}
+      </p>
+      {% if sso_can_disconnect %}
+      <form method="post" action="{% url 'oidc_disconnect' %}"
+            data-confirm="Disconnect {{ OIDC_PROVIDER_NAME }}?" data-confirm-detail="You'll no longer be able to sign in with it until you connect it again." data-confirm-ok="Disconnect" data-confirm-danger>
+        {% csrf_token %}
+        <button type="submit"
+                class="text-sm font-medium text-red-600 hover:text-red-700 border border-red-200 hover:border-red-400 px-4 py-2 rounded-lg transition-colors">
+          Disconnect
+        </button>
+      </form>
+      {% else %}
+      <p class="text-xs text-slate-400">You sign in only through {{ OIDC_PROVIDER_NAME }}. Add a passkey before you can disconnect it.</p>
+      {% endif %}
+      {% else %}
+      <p class="mb-3">Sign in with your {{ OIDC_PROVIDER_NAME }} account instead of a Waypoint password.</p>
+      <form method="post" action="{% url 'oidc_connect' %}">
+        {% csrf_token %}
+        <button type="submit"
+                class="bg-white border border-slate-200 hover:border-slate-300 text-slate-700 font-semibold px-5 py-2.5 rounded-lg transition-colors">
+          Connect {{ OIDC_PROVIDER_NAME }}
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
   {% endif %}
 
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">

@@ -3,6 +3,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
+from tracker import oidc as tracker_oidc
 from tracker import views as tracker_views
 
 urlpatterns = [
@@ -14,5 +15,9 @@ urlpatterns = [
     path("accounts/logout/", tracker_views.logout_view, name="logout"),
     path("accounts/register/", tracker_views.register_view, name="register"),
     path("accounts/register/captcha/", tracker_views.captcha_image, name="captcha_image"),
+    path("accounts/oidc/login/", tracker_oidc.oidc_login, name="oidc_login"),
+    path("accounts/oidc/callback/", tracker_oidc.oidc_callback, name="oidc_callback"),
+    path("accounts/oidc/connect/", tracker_oidc.oidc_connect, name="oidc_connect"),
+    path("accounts/oidc/disconnect/", tracker_oidc.oidc_disconnect, name="oidc_disconnect"),
     path("", include("tracker.urls")),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from .models import (
     Collection, EmailVerification, GlutenFreeVote, Item, ItemReview, Location,
-    LocationReview, OsmSearchCache, TermsAcceptance,
+    LocationReview, OIDCIdentity, OsmSearchCache, TermsAcceptance,
 )
 
 
@@ -73,3 +73,10 @@ class TermsAcceptanceAdmin(admin.ModelAdmin):
     list_display = ("user", "version", "accepted_at", "ip_address")
     list_filter = ("version",)
     search_fields = ("user__username",)
+
+
+@admin.register(OIDCIdentity)
+class OIDCIdentityAdmin(admin.ModelAdmin):
+    list_display = ("user", "username", "email", "issuer", "created_at", "last_login_at")
+    search_fields = ("user__username", "username", "email", "subject")
+    readonly_fields = ("issuer", "subject", "created_at", "last_login_at")

@@ -152,6 +152,32 @@ AUTHENTICATION_BACKENDS = [
 
 MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
 
+# ── Single sign-on (OpenID Connect, e.g. Authelia) ──────────────────────────
+# Off unless OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET are all set.
+# See docs/authelia-sso.md for the Authelia side and what each option does.
+def _env_bool(name, default):
+    return os.environ.get(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
+
+
+OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "").strip().rstrip("/")
+OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "").strip()
+OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "").strip()
+OIDC_ENABLED = bool(OIDC_ISSUER and OIDC_CLIENT_ID and OIDC_CLIENT_SECRET)
+OIDC_PROVIDER_NAME = os.environ.get("OIDC_PROVIDER_NAME", "Authelia").strip()
+OIDC_SCOPES = os.environ.get("OIDC_SCOPES", "openid profile email groups").strip()
+OIDC_REDIRECT_URI = os.environ.get("OIDC_REDIRECT_URI", "").strip()   # default: https://<host>/accounts/oidc/callback/
+OIDC_TOKEN_AUTH_METHOD = os.environ.get("OIDC_TOKEN_AUTH_METHOD", "client_secret_basic").strip()
+OIDC_USERNAME_CLAIM = os.environ.get("OIDC_USERNAME_CLAIM", "preferred_username").strip()
+OIDC_GROUPS_CLAIM = os.environ.get("OIDC_GROUPS_CLAIM", "groups").strip()
+OIDC_AUTO_CREATE_USERS = _env_bool("OIDC_AUTO_CREATE_USERS", True)
+OIDC_LINK_BY_EMAIL = _env_bool("OIDC_LINK_BY_EMAIL", False)
+OIDC_ALLOWED_GROUPS = [g.strip() for g in os.environ.get("OIDC_ALLOWED_GROUPS", "").split(",") if g.strip()]
+OIDC_ADMIN_GROUP = os.environ.get("OIDC_ADMIN_GROUP", "").strip()
+OIDC_TRUST_PROVIDER_MFA = _env_bool("OIDC_TRUST_PROVIDER_MFA", True)
+OIDC_DISABLE_LOCAL_LOGIN = OIDC_ENABLED and _env_bool("OIDC_DISABLE_LOCAL_LOGIN", False)
+OIDC_LOGOUT_FROM_PROVIDER = _env_bool("OIDC_LOGOUT_FROM_PROVIDER", False)
+OIDC_TIMEOUT = int(os.environ.get("OIDC_TIMEOUT", "10"))
+
 # ── Cache ──────────────────────────────────────────────────────────────────────
 # Rate-limit and 2FA/login throttle counters live in the cache. Set REDIS_URL in
 # production (e.g. redis://127.0.0.1:6379/0) so counters are SHARED across all

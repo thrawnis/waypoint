@@ -175,6 +175,10 @@ def login_view(request):
         return redirect("location_list")
     form = AuthenticationForm(request, data=request.POST or None)
     nxt = _safe_next(request.POST.get("next") or request.GET.get("next") or "")
+    if request.method == "POST" and settings.OIDC_DISABLE_LOCAL_LOGIN:
+        # Single sign-on only (OIDC_DISABLE_LOCAL_LOGIN): the form isn't shown
+        # and a posted password is refused.
+        return redirect("login")
     if request.method == "POST":
         username = request.POST.get("username", "")
         ip = _get_ip(request)
@@ -199,8 +203,11 @@ def login_view(request):
 
 
 def logout_view(request):
+    from . import oidc
+    id_token = request.session.get("oidc_id_token")
     logout(request)
-    return redirect("location_list")
+    # Optionally end the single sign-on session too (OIDC_LOGOUT_FROM_PROVIDER).
+    return redirect(oidc.provider_logout_url(request, id_token) or "location_list")
 
 
 # ── Two-factor authentication (passkey default, TOTP backup) ──────────────────
@@ -403,6 +410,8 @@ def passkey_login_options(request):
     it returns is what identifies the user in passkey_login_verify below."""
     if request.user.is_authenticated:
         return JsonResponse({"error": "Already signed in."}, status=400)
+    if settings.OIDC_DISABLE_LOCAL_LOGIN:
+        return JsonResponse({"error": "Use single sign-on to sign in."}, status=403)
     ip = _get_ip(request)
     if _passkey_login_throttled(ip):
         return JsonResponse({"error": "Too many attempts — wait a few minutes and try again."}, status=429)
@@ -429,6 +438,8 @@ def passkey_login_verify(request):
     the password path, there's no separate two_factor_verify step after it."""
     if request.user.is_authenticated:
         return JsonResponse({"error": "Already signed in."}, status=400)
+    if settings.OIDC_DISABLE_LOCAL_LOGIN:
+        return JsonResponse({"error": "Use single sign-on to sign in."}, status=403)
     ip = _get_ip(request)
     if _passkey_login_throttled(ip):
         return JsonResponse({"error": "Too many attempts — wait a few minutes and try again."}, status=429)
@@ -635,10 +646,17 @@ def passkey_register_verify(request):
 def two_factor_settings(request):
     passkeys = list(WebAuthnCredential.objects.filter(user=request.user))
     totp_enabled = TOTPDevice.objects.filter(user=request.user, confirmed=True).exists()
+    sso_identity = None
+    if settings.OIDC_ENABLED:
+        from .models import OIDCIdentity
+        sso_identity = OIDCIdentity.objects.filter(
+            user=request.user, issuer=settings.OIDC_ISSUER).first()
     return render(request, "registration/two_factor_settings.html", {
         "passkeys": passkeys,
         "totp_enabled": totp_enabled,
         "required": request.user.is_staff,
+        "sso_identity": sso_identity,
+        "sso_can_disconnect": request.user.has_usable_password() or bool(passkeys),
     })
 
 
@@ -698,6 +716,9 @@ def captcha_image(request):
 def register_view(request):
     if request.user.is_authenticated:
         return redirect("location_list")
+    if settings.OIDC_DISABLE_LOCAL_LOGIN:
+        messages.info(request, "Accounts are created by signing in with {}.".format(settings.OIDC_PROVIDER_NAME))
+        return redirect("login")
     form = RegisterForm(request.POST or None, request=request)
     if request.method == "POST" and form.is_valid():
         # One-time use: clear the solved challenge so it can't be replayed.
