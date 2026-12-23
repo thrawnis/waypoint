@@ -7,6 +7,7 @@ module.exports = {
     './tracker/templates/**/*.html',
     './tracker/**/*.py',
     './tracker/static/js/**/*.js',
+    '!./tracker/tests/**',   // test strings must not change the CSS
   ],
   theme: {
     extend: {

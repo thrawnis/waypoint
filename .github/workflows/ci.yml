@@ -1,0 +1,86 @@
+# Runs the whole test suite on every push and pull request. rebuild.sh deploys
+# whatever is on main, so a red run here means "don't deploy yet".
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      # Same Postgres as production (docker-compose.yml).
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: waypoint
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      SECRET_KEY: ci-only-not-secret
+      DEBUG: "False"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/waypoint
+      # For the real backup/restore round trip in test_backup.py.
+      BACKUP_TEST_PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"   # matches the Dockerfile
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Postgres 16 client (pg_dump for the backup tests)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Install front-end build tools
+        run: npm ci
+
+      - name: Built CSS and vendored JS are up to date
+        run: |
+          npm run build
+          if ! git diff --quiet -- tracker/static/css tracker/static/vendor; then
+            echo "::error::tracker/static/css/app.css or tracker/static/vendor is stale. Run 'npm run build' and commit the result."
+            git diff --stat -- tracker/static/css tracker/static/vendor
+            exit 1
+          fi
+
+      - name: Django checks
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Collect static files
+        run: python manage.py collectstatic --noinput -v0
+
+      - name: Tests (Python and the JS tests they run)
+        run: python manage.py test -v2
