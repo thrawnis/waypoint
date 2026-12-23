@@ -17,6 +17,30 @@ services:
       timeout: 5s
       retries: 5
 
+  backup:
+    # Nightly database dump + copy of uploaded photos into ./data/backups,
+    # keeping the newest 3 (docs/backups.md). Same image as the database, so
+    # pg_dump always matches the server version.
+    image: postgres:16-alpine
+    container_name: waypoint-backup
+    entrypoint: ["sh", "/scripts/schedule.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-tracker}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-waypoint}
+      BACKUP_TIME: ${BACKUP_TIME:-03:30}
+      BACKUP_KEEP: ${BACKUP_KEEP:-3}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./scripts/backup:/scripts:ro
+      - ./data/media:/media:ro
+      - ./data/backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   app:
     # Pinned explicitly (not Compose's directory-name default) so `up --no-build`
     # picks up the image rebuild.sh builds with `docker buildx build`. The build:
