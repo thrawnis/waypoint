@@ -20,7 +20,7 @@
   <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
     {% for photo in location.photos.all %}
     <div class="relative rounded-xl overflow-hidden bg-slate-100 aspect-square">
-      <img src="{{ photo.image.url }}" alt="{{ photo.caption|default:'Photo' }}"
+      <img src="{{ photo.thumb_url }}" loading="lazy" alt="{{ photo.caption|default:'Photo' }}"
            class="w-full h-full object-cover">
       {% if photo.item or photo.caption %}
       <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-2 py-1.5 space-y-0.5">

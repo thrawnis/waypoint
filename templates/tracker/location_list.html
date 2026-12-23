@@ -539,7 +539,7 @@
           {% with first_photo=loc.photos.all|first %}
           {% if first_photo %}
           <div class="w-16 h-16 shrink-0 rounded-lg overflow-hidden">
-            <img src="{{ first_photo.image.url }}" alt="{{ loc.name }}"
+            <img src="{{ first_photo.thumb_url }}" alt="{{ loc.name }}"
                  class="w-full h-full object-cover" loading="lazy">
           </div>
           {% else %}

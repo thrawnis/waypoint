@@ -126,7 +126,8 @@ class DeleteAccountTests(MyDataBase):
         photo_path = Path(self.photo.image.path)
         self.assertTrue(photo_path.exists())
         self.login(self.alice)
-        resp = self.delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.delete()
         self.assertRedirects(resp, reverse("login"), fetch_redirect_response=False)
         self.assertFalse(User.objects.filter(username="alice").exists())
         self.assertNotIn("_auth_user_id", self.client.session)

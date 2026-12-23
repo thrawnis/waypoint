@@ -15,6 +15,7 @@ RATING_VALIDATORS = [
 MAX_PHOTO_PIXELS = 2_000_000  # 2 megapixels (downscale target)
 MAX_IMAGE_PIXELS_CAP = 50_000_000  # reject-above cap (decompression-bomb guard)
 MAX_PHOTO_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB hard cap on the upload itself
+THUMBNAIL_SIZE = 640  # longest side, px: sharp in a phone grid tile at 3x
 
 
 class Location(models.Model):
@@ -290,6 +291,10 @@ class Photo(models.Model):
         help_text="Optionally tag this photo as a specific dish/item",
     )
     image = models.ImageField(upload_to=_photo_upload_path)
+    # Small JPEG for lists, grids and map popups (made from the cleaned image,
+    # so it has no metadata either). Empty for photos that predate it or
+    # couldn't be processed: thumb_url then falls back to the full image.
+    thumbnail = models.ImageField(upload_to="photos/thumbs/", blank=True, editable=False)
     caption = models.CharField(max_length=255, blank=True)
     uploaded_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="photos"
@@ -303,8 +308,50 @@ class Photo(models.Model):
         return f"Photo for {self.location.name} ({self.pk})"
 
     def save(self, *args, **kwargs):
+        new_upload = self._state.adding
         super().save(*args, **kwargs)
-        self._strip_metadata_and_resize()
+        if new_upload:
+            self._strip_metadata_and_resize()
+            self.make_thumbnail()
+
+    @property
+    def thumb_url(self):
+        return self.thumbnail.url if self.thumbnail else self.image.url
+
+    def make_thumbnail(self):
+        """(Re)build the thumbnail from the current image. Safe to call again,
+        e.g. after rotating; failures leave the full image as the fallback."""
+        from io import BytesIO
+
+        from django.core.files.base import ContentFile
+        from PIL import Image, ImageOps, UnidentifiedImageError
+
+        Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS_CAP
+        try:
+            with Image.open(self.image.path) as img:
+                img = ImageOps.exif_transpose(img)
+                img.thumbnail((THUMBNAIL_SIZE, THUMBNAIL_SIZE), Image.LANCZOS)
+                if img.mode not in ("RGB", "L"):
+                    # Transparent PNG/GIF/WebP: flatten onto white for JPEG.
+                    rgba = img.convert("RGBA")
+                    img = Image.new("RGB", rgba.size, (255, 255, 255))
+                    img.paste(rgba, mask=rgba.split()[3])
+                buf = BytesIO()
+                img.save(buf, format="JPEG", quality=80, optimize=True, progressive=True)
+        except (FileNotFoundError, ValueError, UnidentifiedImageError, Image.DecompressionBombError, OSError):
+            return False
+        self.delete_thumbnail()
+        self.thumbnail.save("{}.jpg".format(self.pk), ContentFile(buf.getvalue()), save=False)
+        type(self).objects.filter(pk=self.pk).update(thumbnail=self.thumbnail.name)
+        return True
+
+    def delete_thumbnail(self):
+        if self.thumbnail:
+            try:
+                self.thumbnail.storage.delete(self.thumbnail.name)
+            except OSError:
+                pass
+            self.thumbnail = ""
 
     def _strip_metadata_and_resize(self):
         from PIL import Image, ImageOps, UnidentifiedImageError
@@ -612,3 +659,26 @@ def _remember_sign_in_time(sender, request, user, **kwargs):
 
 
 user_logged_in.connect(_remember_sign_in_time, dispatch_uid="waypoint_signed_in_at")
+
+
+# ── Photo files follow their rows ─────────────────────────────────────────────
+# However a Photo is deleted (its own delete button, deleting the place,
+# deleting an account, Django admin), remove the image and thumbnail files
+# too, once the deletion has committed.
+from django.db import transaction  # noqa: E402
+from django.db.models.signals import post_delete  # noqa: E402
+
+
+def _delete_photo_files(sender, instance, **kwargs):
+    files = [(f.storage, f.name) for f in (instance.image, instance.thumbnail) if f]
+
+    def remove():
+        for storage, name in files:
+            try:
+                storage.delete(name)
+            except OSError:
+                pass
+    transaction.on_commit(remove)
+
+
+post_delete.connect(_delete_photo_files, sender=Photo, dispatch_uid="waypoint_photo_files")

@@ -164,7 +164,7 @@ def location_list(request):
             "city": loc.city,
             "state": loc.state,
             "address": loc.address,
-            "photo": first_photo.image.url if first_photo else None,
+            "photo": first_photo.thumb_url if first_photo else None,
             "created": int(loc.created_at.timestamp()),
             "url": "/locations/{}/".format(loc.pk),
         })
@@ -566,7 +566,7 @@ def locations_geojson(request):
                 "google_place_id": loc.google_place_id,
                 "gluten_free": loc.gluten_free,
                 "mine": loc.mine,
-                "photo": first_photo.image.url if first_photo else None,
+                "photo": first_photo.thumb_url if first_photo else None,
                 "address": loc.address,
                 "city": loc.city,
                 "state": loc.state,

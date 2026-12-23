@@ -8,7 +8,6 @@ import tempfile
 import time
 import zipfile
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
@@ -276,12 +275,9 @@ def delete_account(request):
         return redirect("my_data")
 
     username = user.username
-    photo_files = []
     with transaction.atomic():
-        # Your own content goes with you.
-        for photo in Photo.objects.filter(uploaded_by=user):
-            if photo.image:
-                photo_files.append((photo.image.storage, photo.image.name))
+        # Your own content goes with you (photo files are removed on commit
+        # by the Photo post_delete hook in models.py).
         Photo.objects.filter(uploaded_by=user).delete()
         Collection.objects.filter(created_by=user).delete()
         # Groups you were the last member of would be left empty.
@@ -292,13 +288,6 @@ def delete_account(request):
         # Reviews, notes, votes, memberships, sign-in methods etc. cascade.
         # Places you added stay for everyone else, with no name attached.
         user.delete()
-
-    # Files last: only once the database change has committed.
-    for storage, name in photo_files:
-        try:
-            storage.delete(name)
-        except OSError:
-            logger.warning("account delete: couldn't remove %s", name)
 
     logout(request)
     messages.success(request, "Your account and your data have been deleted.")

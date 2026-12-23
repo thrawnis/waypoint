@@ -9,6 +9,9 @@ chown -R appuser:appgroup /app/data
 echo "==> Running database migrations..."
 gosu appuser python manage.py migrate --noinput
 
+echo "==> Creating any missing photo thumbnails..."
+gosu appuser python manage.py make_thumbnails
+
 echo "==> Collecting static files..."
 gosu appuser python manage.py collectstatic --noinput
 

@@ -85,6 +85,7 @@ def photo_rotate(request, pk, photo_pk):
             rotated.save(photo.image.path, format=fmt, quality=90)
         else:
             rotated.save(photo.image.path, format=fmt)
+        photo.make_thumbnail()
         _log(request, AuditLog.ACTION_UPDATE, photo,
              'Rotated photo {} {}° in "{}"'.format(photo.pk, abs(angle), location.name))
     except (FileNotFoundError, UnidentifiedImageError, Image.DecompressionBombError, OSError):
