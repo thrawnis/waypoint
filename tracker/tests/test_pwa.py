@@ -170,3 +170,26 @@ class JsTests(TestCase):
                 capture_output=True, text=True, timeout=120,
             )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+
+class SelfHostedAssetsTests(AppTestCase):
+    """CSS and JS libraries come from this site, not a CDN."""
+
+    def test_no_third_party_scripts_or_styles_in_the_base_page(self):
+        self.login(self.make_user("carl"))
+        html = self.client.get(reverse("help_page")).content.decode()
+        srcs = re.findall(r'<(?:script|link)[^>]+(?:src|href)="(https?://[^"]+)"', html)
+        self.assertEqual(srcs, [])
+        for path in ("css/app.css", "vendor/htmx.min.js", "vendor/alpine.min.js"):
+            self.assertIn(path.split("/")[-1].split(".")[0], html)
+
+    def test_built_css_has_the_classes_templates_use(self):
+        css = Path(finders.find("css/app.css")).read_text()
+        for cls in (".bg-brand", r".hover\:bg-brand-dark", r".z-\[2000\]", r".sm\:block", ".max-w-7xl"):
+            self.assertIn(cls, css)
+
+    def test_vendored_libraries_are_the_real_files(self):
+        for name, marker in (("vendor/htmx.min.js", "htmx"), ("vendor/alpine.min.js", "Alpine")):
+            text = Path(finders.find(name)).read_text()
+            self.assertGreater(len(text), 20000, name)
+            self.assertIn(marker, text)

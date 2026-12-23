@@ -108,6 +108,9 @@ PWA_PRECACHE = (
     "icons/apple-touch-icon.png",
     "icons/favicon.svg",
     "js/pwa.js",
+    "css/app.css",
+    "vendor/htmx.min.js",
+    "vendor/alpine.min.js",
 )
 
 

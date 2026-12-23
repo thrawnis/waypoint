@@ -7,3 +7,4 @@ staticfiles/
 data/
 .DS_Store
 test.db
+node_modules/

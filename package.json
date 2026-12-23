@@ -1,0 +1,15 @@
+{
+  "name": "waypoint-frontend",
+  "private": true,
+  "description": "Builds Waypoint's CSS and copies its JS libraries into tracker/static/. Only needed when templates or library versions change; the built files are committed, so the server needs no Node.",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i assets/tailwind.css -o tracker/static/css/app.css --minify",
+    "vendor": "node scripts/vendor-js.mjs",
+    "build": "npm run vendor && npm run build:css"
+  },
+  "devDependencies": {
+    "alpinejs": "3.17.6",
+    "htmx.org": "1.9.12",
+    "tailwindcss": "3.4.19"
+  }
+}

@@ -26,20 +26,11 @@
   <link rel="icon" type="image/png" sizes="16x16" href="{% static 'icons/favicon-16.png' %}">
   <link rel="apple-touch-icon" sizes="180x180" href="{% static 'icons/apple-touch-icon.png' %}">
   <title>{% block title %}Waypoint{% endblock %}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: { DEFAULT: '#6366f1', dark: '#4f46e5', light: '#e0e7ff' }
-          }
-        }
-      }
-    }
-  </script>
-  <script src="https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+  {# Served from this site, not a CDN: built/pinned by `npm run build` (see #}
+  {# package.json). Rebuild app.css after adding Tailwind classes to templates. #}
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
   <style>
     [x-cloak] { display: none !important; }
     .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
@@ -47,10 +38,8 @@
     .htmx-request.htmx-indicator { opacity: 1; }
     /* Instant "working" feedback on any in-flight HTMX action */
     .htmx-request { opacity: 0.55; pointer-events: none; transition: opacity 150ms; }
-    /* Static fallback for the custom brand utilities. The Tailwind CDN
-       generates these at runtime; if that ever misses (e.g. classes arriving
-       via an HTMX swap), buttons would render white-on-white and disappear.
-       These plain rules guarantee brand elements stay visible. */
+    /* Plain fallback for the brand utilities, kept as a safety net in case
+       app.css is stale (built before a template started using one). */
     .bg-brand { background-color: #6366f1; }
     .bg-brand-dark, .hover\:bg-brand-dark:hover { background-color: #4f46e5; }
     .bg-brand-light { background-color: #e0e7ff; }

@@ -27,3 +27,6 @@ Thumbs.db
 # Git
 .git/
 .gitignore
+
+# Front-end build tooling (built files are committed)
+node_modules/

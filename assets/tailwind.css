@@ -1,0 +1,4 @@
+/* Source for tracker/static/css/app.css — run `npm run build:css` after changing templates. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
