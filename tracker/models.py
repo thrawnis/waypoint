@@ -442,7 +442,7 @@ class WebAuthnCredential(models.Model):
     # WebAuthn's per-credential use counter — rising on every successful
     # assertion. Many platform authenticators (Face ID, Windows Hello, …)
     # never increment it and always report 0; verify_authentication_response
-    # (see tracker.views) already accounts for that when checking it.
+    # (see tracker.views.auth) already accounts for that when checking it.
     sign_count = models.BigIntegerField(default=0)
     name = models.CharField(
         max_length=100, blank=True,

@@ -2,7 +2,7 @@
 item reviews on each other's behalf.
 
 The rules that matter here (see tracker/models.py Connection docstring and
-tracker/views.py's on_behalf views) are the ones easy to silently break:
+tracker/views/reviews.py and items.py's on_behalf views) are the ones easy to silently break:
 - non-transitive — A linked to B and B linked to C never links A to C
 - you can add or edit a linked account's review (without needing a review
   of your own first), but never delete theirs — not even indirectly through

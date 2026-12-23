@@ -82,7 +82,7 @@ def _issuer():
 def _redirect_uri(request):
     if settings.OIDC_REDIRECT_URI:
         return settings.OIDC_REDIRECT_URI
-    # Same reasoning as tracker.views._webauthn_origin: behind a TLS proxy,
+    # Same reasoning as tracker.views.auth._webauthn_origin: behind a TLS proxy,
     # HTTPS_ENABLED is more reliable than the per-request forwarded header.
     scheme = "https" if (settings.HTTPS_ENABLED or request.is_secure()) else "http"
     return "{}://{}{}".format(scheme, request.get_host(), reverse("oidc_callback"))
