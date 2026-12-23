@@ -175,3 +175,4 @@ from .account import (  # noqa: F401
     download_my_data,
     my_data,
 )
+from .collections import collection_share, collection_shared, collection_unshare  # noqa: F401,E402

@@ -38,6 +38,46 @@
     {% endif %}
   </div>
 
+  {% if is_owner %}
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 text-sm text-slate-600" x-data="{ copied: false }">
+    <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-2">Share by link</h2>
+    {% if share_url %}
+    <p class="mb-2">Anyone with this link can see this collection's places and their ratings, without an
+      account. They can't see who made it, anyone's reviews or notes.</p>
+    <div class="flex gap-2 mb-3">
+      <input type="text" readonly value="{{ share_url }}" x-ref="u" aria-label="Share link"
+             class="min-w-0 flex-1 border border-slate-300 rounded-lg px-3 py-2 text-slate-700 bg-slate-50"
+             @focus="$el.select()">
+      {# Phones get the system share sheet; elsewhere copy to the clipboard. #}
+      <button type="button" class="shrink-0 bg-brand hover:bg-brand-dark text-white font-semibold px-4 py-2 rounded-lg"
+              @click="const url = $refs.u.value;
+                      (navigator.share ? navigator.share({ url }) : navigator.clipboard.writeText(url))
+                        .then(() => { copied = true; setTimeout(() => copied = false, 2000) })
+                        .catch(() => $refs.u.select())"
+              x-text="copied ? 'Done' : (navigator.share ? 'Share' : 'Copy')">Copy</button>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <form method="post" action="{% url 'collection_share' collection.pk %}"
+            data-confirm="Make a new link?" data-confirm-detail="The current link will stop working for anyone you've sent it to." data-confirm-ok="New link">
+        {% csrf_token %}
+        <button class="text-sm font-medium text-slate-600 border border-slate-200 hover:border-slate-400 px-4 py-2 rounded-lg">New link</button>
+      </form>
+      <form method="post" action="{% url 'collection_unshare' collection.pk %}"
+            data-confirm="Stop sharing?" data-confirm-detail="The link will stop working." data-confirm-ok="Stop sharing" data-confirm-danger>
+        {% csrf_token %}
+        <button class="text-sm font-medium text-red-600 border border-red-200 hover:border-red-400 px-4 py-2 rounded-lg">Stop sharing</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="mb-3">Send a read-only link to someone who doesn't have a Waypoint account. You can turn it off at any time.</p>
+    <form method="post" action="{% url 'collection_share' collection.pk %}">
+      {% csrf_token %}
+      <button class="bg-brand hover:bg-brand-dark text-white font-semibold px-4 py-2 rounded-lg">Create link</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
     {% if locations %}
     <ul class="divide-y divide-slate-50">

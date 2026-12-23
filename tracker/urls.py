@@ -61,6 +61,9 @@ urlpatterns = [
     path("collections/<int:pk>/toggle-public/", views.collection_toggle_public, name="collection_toggle_public"),
     path("collections/<int:pk>/toggle-featured/", views.collection_toggle_featured, name="collection_toggle_featured"),
     path("collections/<int:pk>/toggle/<int:loc_pk>/", views.collection_toggle, name="collection_toggle"),
+    path("collections/<int:pk>/share/", views.collection_share, name="collection_share"),
+    path("collections/<int:pk>/unshare/", views.collection_unshare, name="collection_unshare"),
+    path("s/<str:token>/", views.collection_shared, name="collection_shared"),
 
     # Public user profiles
     path("u/<str:username>/", views.user_profile, name="user_profile"),

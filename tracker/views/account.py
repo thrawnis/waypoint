@@ -144,7 +144,8 @@ def _collect(user):
     } for v in GlutenFreeVote.objects.filter(user=user).select_related("location")]
 
     files["collections.json"] = [{
-        "name": c.name, "description": c.description, "public": c.is_public, "created": _iso(c.created_at),
+        "name": c.name, "description": c.description, "public": c.is_public, "shared_by_link": bool(c.share_token),
+        "created": _iso(c.created_at),
         "places": [_place(loc) for loc in c.locations.all()],
     } for c in Collection.objects.filter(created_by=user).prefetch_related("locations")]
 

@@ -144,6 +144,9 @@ class Collection(models.Model):
     # (e.g. a company's "Food Trucks" collection, linked from every food
     # truck's own waypoint page).
     is_featured = models.BooleanField(default=False)
+    # Secret for the owner's read-only share link (/s/<token>/), viewable
+    # without an account. None = not shared. Replacing it kills the old link.
+    share_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

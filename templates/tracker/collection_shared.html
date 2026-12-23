@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{% if collection %}{{ collection.name }}{% else %}Link not available{% endif %} – Waypoint{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-5">
+  {% if not collection %}
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
+    <h1 class="text-lg font-bold text-slate-900">This link isn't available</h1>
+    <p class="text-sm text-slate-500 mt-2">It may have been turned off or replaced. Ask the person who sent it for a new one.</p>
+  </div>
+  {% else %}
+  <div>
+    <p class="text-xs font-semibold text-brand uppercase tracking-wide">Shared collection · read-only</p>
+    <h1 class="text-2xl font-bold text-slate-900 mt-1">{{ collection.name }}</h1>
+    {% if collection.description %}
+    <p class="text-sm text-slate-600 mt-2 whitespace-pre-line">{{ collection.description }}</p>
+    {% endif %}
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    {% if locations %}
+    <ul class="divide-y divide-slate-100">
+      {% for loc in locations %}
+      <li class="px-5 py-3.5">
+        <div class="flex items-start gap-3">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium text-slate-800">{{ loc.name }}</p>
+            {% if loc.address or loc.city or loc.state %}
+            <p class="text-xs text-slate-500 mt-0.5">
+              {% if loc.address %}{{ loc.address }}{% else %}{{ loc.city }}{% if loc.city and loc.state %}, {% endif %}{{ loc.state }}{% endif %}
+            </p>
+            {% endif %}
+            {% if loc.gluten_free %}
+            <p class="text-xs text-emerald-700 mt-1">🌾 {{ loc.get_gluten_free_display }}</p>
+            {% endif %}
+            {% if loc.has_coords %}
+            <a href="https://maps.apple.com/?q={{ loc.name|urlencode }}&ll={{ loc.latitude }},{{ loc.longitude }}"
+               rel="noopener noreferrer" target="_blank"
+               class="inline-block text-xs font-medium text-brand hover:text-brand-dark mt-1.5">Open in Maps ↗</a>
+            {% endif %}
+          </div>
+          {% if loc.user_avg_rating %}
+          <span class="text-sm font-semibold text-amber-600 shrink-0"><span class="text-yellow-400">★</span> {{ loc.user_avg_rating|floatformat:1 }}</span>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="px-5 py-8 text-sm text-slate-400 text-center">No places in this collection yet.</p>
+    {% endif %}
+  </div>
+  {% if not user.is_authenticated %}
+  <p class="text-xs text-slate-400 text-center">Shared from Waypoint, a private restaurant and places tracker.</p>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -5,11 +5,13 @@ from django.contrib.auth.models import User
 from django.db.models import Avg, Count
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from ..forms import CollectionEditForm, CollectionForm
 from ..models import AuditLog, Collection, Location
 from ..permissions import is_superuser_role
+from ..ratelimit import ratelimit
 
 from .common import _log
 
@@ -132,9 +134,12 @@ def collection_detail(request, pk):
         .annotate(user_avg_rating=Avg("reviews__rating"))
         .order_by("name")
     )
+    is_owner = coll.created_by_id == request.user.pk
     return render(request, "tracker/collection_detail.html", {
         "collection": coll,
         "locations": locations,
+        "is_owner": is_owner,
+        "share_url": _share_url(request, coll) if is_owner and coll.share_token else None,
     })
 
 
@@ -172,3 +177,54 @@ def user_profile(request, username):
         "profile_user": profile_user,
         "collections": collections,
     })
+
+
+# ── Share by link ─────────────────────────────────────────────────────────────
+
+def _share_url(request, coll):
+    return request.build_absolute_uri(reverse("collection_shared", args=[coll.share_token]))
+
+
+@login_required
+@require_POST
+def collection_share(request, pk):
+    """Create (or replace) the collection's read-only share link."""
+    import secrets
+    coll = get_object_or_404(Collection, pk=pk, created_by=request.user)
+    replacing = bool(coll.share_token)
+    coll.share_token = secrets.token_urlsafe(18)
+    coll.save(update_fields=["share_token"])
+    _log(request, AuditLog.ACTION_UPDATE, coll,
+         '{} share link for collection "{}"'.format("Replaced" if replacing else "Created", coll.name))
+    messages.success(request, "New link created. The old link no longer works." if replacing
+                     else "Anyone with the link can now view this collection.")
+    return redirect("collection_detail", pk=coll.pk)
+
+
+@login_required
+@require_POST
+def collection_unshare(request, pk):
+    coll = get_object_or_404(Collection, pk=pk, created_by=request.user)
+    if coll.share_token:
+        coll.share_token = None
+        coll.save(update_fields=["share_token"])
+        _log(request, AuditLog.ACTION_UPDATE, coll, 'Stopped sharing collection "{}" by link'.format(coll.name))
+        messages.success(request, "The link no longer works.")
+    return redirect("collection_detail", pk=coll.pk)
+
+
+@ratelimit("shared_view", 60, 60)
+def collection_shared(request, token):
+    """Read-only view for anyone holding the link, signed in or not. Shows
+    places and their overall ratings only: no usernames, reviews or notes."""
+    coll = Collection.objects.filter(share_token=token).first() if token else None
+    if coll is None:
+        resp = render(request, "tracker/collection_shared.html", {"collection": None}, status=404)
+    else:
+        locations = coll.locations.annotate(user_avg_rating=Avg("reviews__rating")).order_by("name")
+        resp = render(request, "tracker/collection_shared.html", {"collection": coll, "locations": locations})
+    # Revoking must take effect at once; the token must not leak onwards.
+    resp["Cache-Control"] = "no-store"
+    resp["X-Robots-Tag"] = "noindex, nofollow"
+    resp["Referrer-Policy"] = "no-referrer"
+    return resp
