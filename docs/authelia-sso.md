@@ -70,7 +70,7 @@ Optional:
 | `OIDC_ALLOWED_GROUPS` | (anyone) | Comma-separated Authelia groups; only their members may sign in with Authelia. |
 | `OIDC_ADMIN_GROUP` | (unset) | Members of this Authelia group become Waypoint admins, and leaving it removes admin rights, at their next sign-in. Unset: admin rights are managed in Waypoint only. |
 | `OIDC_TRUST_PROVIDER_MFA` | `True` | When Authelia reports multi-factor sign-in (`amr` claim), Waypoint skips its own 2FA step and counts it for the admin 2FA requirement. |
-| `OIDC_DISABLE_LOCAL_LOGIN` | `False` | `True`: Authelia only. Hides the password form, passkey sign-in and registration. If Authelia is down, nobody can sign in except through Django admin at `/admin/`. |
+| `OIDC_DISABLE_LOCAL_LOGIN` | `False` | `True`: Authelia only. Hides the password form, passkey sign-in and registration. If Authelia is down, nobody can sign in (Django admin at `/admin/` uses Waypoint's sign-in too); to get back in, set it to `False` and run `./rebuild.sh`. |
 | `OIDC_LOGOUT_FROM_PROVIDER` | `False` | `True`: signing out of Waypoint also signs you out of Authelia (only if Authelia advertises an `end_session_endpoint`). |
 | `OIDC_SCOPES` | `openid profile email groups` | Scopes requested. |
 | `OIDC_USERNAME_CLAIM` / `OIDC_GROUPS_CLAIM` | `preferred_username` / `groups` | Claim names. |

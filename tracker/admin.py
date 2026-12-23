@@ -80,3 +80,28 @@ class OIDCIdentityAdmin(admin.ModelAdmin):
     list_display = ("user", "username", "email", "issuer", "created_at", "last_login_at")
     search_fields = ("user__username", "username", "email", "subject")
     readonly_fields = ("issuer", "subject", "created_at", "last_login_at")
+
+
+# ── Admin sign-in goes through Waypoint's own sign-in ─────────────────────────
+# Django admin's built-in login form accepts a bare password: it would skip
+# Waypoint's two-factor step and work even in single-sign-on-only mode. Send
+# it to Waypoint's sign-in page instead (which returns here afterwards), so
+# every way in enforces the same rules. Admin permissions are unchanged.
+def _admin_login(request, extra_context=None):
+    from django.contrib.auth.views import redirect_to_login
+    from django.shortcuts import redirect, resolve_url
+    from django.urls import reverse
+
+    from .views import _safe_next
+
+    nxt = _safe_next(request.GET.get("next", "")) or reverse("admin:index")
+    if request.user.is_authenticated:
+        # Signed in but not staff: admin would loop back here. Say no plainly.
+        if not (request.user.is_active and request.user.is_staff):
+            from django.http import HttpResponseForbidden
+            return HttpResponseForbidden("Your account doesn't have access to Django admin.")
+        return redirect(nxt)
+    return redirect_to_login(nxt, resolve_url("login"))
+
+
+admin.site.login = _admin_login
