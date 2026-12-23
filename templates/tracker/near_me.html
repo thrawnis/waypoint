@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Places near me – Waypoint{% endblock %}
+
+{% block content %}
+{{ places|json_script:"near-places" }}
+<div class="max-w-2xl mx-auto space-y-4" x-data="nearMe('{{ gf }}')">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Places near me</h1>
+    <p class="text-sm text-slate-500 mt-1">The nearest rated places to where you are now.
+      Your location stays on this device: it's never sent to the server.</p>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+    <div class="flex flex-wrap items-center gap-3 text-sm">
+      <label class="flex items-center gap-2">
+        <span class="text-slate-600">Gluten-free</span>
+        <select x-model="gf" @change="refresh()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+          <option value="">Any</option>
+          <option value="options">GF options or better</option>
+          <option value="dedicated">Dedicated GF kitchen</option>
+        </select>
+      </label>
+      <label class="flex items-center gap-2 text-slate-600">
+        <input type="checkbox" x-model="includeUnrated" @change="refresh()" class="rounded border-slate-300">
+        Include unrated
+      </label>
+    </div>
+    <button type="button" @click="locate()" :disabled="busy"
+            class="w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-white font-semibold px-5 py-3 rounded-lg transition-colors">
+      <span x-text="busy ? 'Finding you…' : (results ? 'Update my location' : 'Use my location')">Use my location</span>
+    </button>
+    <p x-show="error" x-text="error" class="text-sm text-red-600" x-cloak></p>
+  </div>
+
+  <template x-if="results">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <template x-if="results.length === 0">
+        <p class="px-5 py-8 text-sm text-slate-400 text-center">Nothing matches nearby. Try fewer filters.</p>
+      </template>
+      <ul class="divide-y divide-slate-100">
+        <template x-for="p in results" :key="p.id">
+          <li>
+            <a :href="p.url" class="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 transition-colors">
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-medium text-slate-800 truncate" x-text="p.name"></p>
+                <p class="text-xs text-slate-500">
+                  <span x-text="distance(p.km)"></span><span x-show="p.city" x-text="' · ' + p.city"></span>
+                </p>
+                <p x-show="p.gf_label" class="text-xs text-emerald-700" x-text="'🌾 ' + p.gf_label"></p>
+              </div>
+              <span x-show="p.rating" class="text-sm font-semibold text-amber-600 shrink-0">
+                <span class="text-yellow-400">★</span> <span x-text="p.rating && p.rating.toFixed(1)"></span>
+              </span>
+              <span x-show="!p.rating" class="text-xs text-slate-400 italic shrink-0">Not yet rated</span>
+            </a>
+          </li>
+        </template>
+      </ul>
+    </div>
+  </template>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/near.js' %}"></script>
+<script>
+  function nearMe(initialGf) {
+    var places = JSON.parse(document.getElementById('near-places').textContent);
+    return {
+      gf: initialGf, includeUnrated: false, busy: false, error: '', here: null, results: null,
+      locate: function () {
+        var self = this;
+        if (!navigator.geolocation) { self.error = "This browser can't share your location."; return; }
+        self.busy = true; self.error = '';
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          self.busy = false;
+          self.here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          self.refresh();
+        }, function (err) {
+          self.busy = false;
+          self.error = err.code === 1
+            ? 'Location is turned off for this site. Allow it in your browser or phone settings, then try again.'
+            : "Couldn't find your location. Try again in a moment.";
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+      },
+      refresh: function () {
+        if (!this.here) return;
+        this.results = WaypointNear.nearest(places, this.here.lat, this.here.lng,
+          { gf: this.gf, includeUnrated: this.includeUnrated, limit: 25 });
+      },
+      distance: function (km) { return WaypointNear.formatDistance(km, navigator.language); },
+    };
+  }
+</script>
+{% endblock %}

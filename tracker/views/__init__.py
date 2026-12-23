@@ -176,3 +176,4 @@ from .account import (  # noqa: F401
     my_data,
 )
 from .collections import collection_share, collection_shared, collection_unshare  # noqa: F401,E402
+from .locations import near_me  # noqa: F401,E402

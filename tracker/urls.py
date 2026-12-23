@@ -54,6 +54,7 @@ urlpatterns = [
     path("locations/<int:pk>/review/on-behalf/", views.location_review_on_behalf, name="location_review_on_behalf"),
 
     # Collections
+    path("near/", views.near_me, name="near_me"),
     path("collections/", views.collection_list, name="collection_list"),
     path("collections/<int:pk>/", views.collection_detail, name="collection_detail"),
     path("collections/<int:pk>/edit/", views.collection_edit, name="collection_edit"),

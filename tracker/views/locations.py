@@ -777,3 +777,29 @@ def check_duplicate(request):
             })
     matches.sort(key=lambda m: m["distance_m"])
     return JsonResponse({"matches": matches[:5]})
+
+
+# ── Places near me ────────────────────────────────────────────────────────────
+
+@login_required
+def near_me(request):
+    """Nearest places to the device. The browser asks for the location and
+    does the sorting itself (static/js/near.js): the location is never sent
+    to the server, so it can't end up in logs."""
+    places = []
+    qs = (Location.objects.exclude(latitude=None).exclude(longitude=None)
+          .annotate(user_avg_rating=Avg("reviews__rating")))
+    for loc in qs:
+        rating = loc.user_avg_rating if loc.user_avg_rating is not None else loc.overall_rating
+        places.append({
+            "id": loc.pk, "name": loc.name,
+            "lat": float(loc.latitude), "lng": float(loc.longitude),
+            "rating": round(float(rating), 1) if rating else None,
+            "gluten_free": loc.gluten_free,
+            "gf_label": loc.get_gluten_free_display() if loc.gluten_free else "",
+            "city": loc.city, "url": reverse("location_detail", args=[loc.pk]),
+        })
+    return render(request, "tracker/near_me.html", {
+        "places": places,
+        "gf": request.GET.get("gf", "") if request.GET.get("gf") in ("options", "dedicated") else "",
+    })
