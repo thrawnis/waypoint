@@ -170,3 +170,8 @@ from .admin_views import (  # noqa: F401
     audit_log_view,
     maps_usage,
 )
+from .account import (  # noqa: F401
+    delete_account,
+    download_my_data,
+    my_data,
+)

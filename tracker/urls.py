@@ -82,6 +82,9 @@ urlpatterns = [
     path("reviews/for-me/", views.on_behalf_reviews, name="on_behalf_reviews"),
 
     # Import / Export
+    path("account/data/", views.my_data, name="my_data"),
+    path("account/data/download/", views.download_my_data, name="download_my_data"),
+    path("account/delete/", views.delete_account, name="delete_account"),
     path("export/", views.export_locations, name="export_locations"),
     path("import/", views.import_locations, name="import_locations"),
 

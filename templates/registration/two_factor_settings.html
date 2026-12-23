@@ -108,5 +108,12 @@
       {% endif %}
     </div>
   </div>
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-6 py-5 text-sm text-slate-600 flex items-center justify-between gap-3">
+    <div>
+      <h2 class="font-bold text-slate-900">Your data</h2>
+      <p class="text-xs text-slate-500">Download everything, or delete your account.</p>
+    </div>
+    <a href="{% url 'my_data' %}" class="text-sm font-medium text-brand hover:text-brand-dark whitespace-nowrap">Your data →</a>
+  </div>
 </div>
 {% endblock %}

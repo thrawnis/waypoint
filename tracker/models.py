@@ -597,3 +597,18 @@ class OIDCIdentity(models.Model):
 
     def __str__(self):
         return f"{self.user.username} ↔ {self.username or self.subject}"
+
+
+# ── Per-session sign-in time ──────────────────────────────────────────────────
+# Recorded for every way of signing in (password, passkey, single sign-on), so
+# sensitive actions like deleting an account can ask "did you sign in just
+# now?" of accounts that have no password to re-enter.
+from django.contrib.auth.signals import user_logged_in  # noqa: E402
+
+
+def _remember_sign_in_time(sender, request, user, **kwargs):
+    if request is not None and hasattr(request, "session"):
+        request.session["signed_in_at"] = int(timezone.now().timestamp())
+
+
+user_logged_in.connect(_remember_sign_in_time, dispatch_uid="waypoint_signed_in_at")
