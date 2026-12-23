@@ -177,3 +177,10 @@ from .account import (  # noqa: F401
 )
 from .collections import collection_share, collection_shared, collection_unshare  # noqa: F401,E402
 from .locations import near_me  # noqa: F401,E402
+from .visits import my_visits, visit_add, visit_delete  # noqa: F401,E402
+
+# "Download my data" includes visits.
+from .account import _EXTRA_COLLECTORS as _collectors  # noqa: E402
+from .visits import export_visits as _export_visits  # noqa: E402
+if _export_visits not in _collectors:
+    _collectors.append(_export_visits)

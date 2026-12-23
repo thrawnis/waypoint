@@ -649,6 +649,23 @@ class OIDCIdentity(models.Model):
         return f"{self.user.username} ↔ {self.username or self.subject}"
 
 
+class Visit(models.Model):
+    """A day the user went to a place. Private to that user, like private
+    notes: never shown to anyone else, admins included."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="visits")
+    location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="visits")
+    visited_on = models.DateField()
+    note = models.CharField(max_length=280, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-visited_on", "-created_at"]
+        indexes = [models.Index(fields=["user", "-visited_on"])]
+
+    def __str__(self):
+        return f"{self.user} at {self.location} on {self.visited_on}"
+
+
 # ── Per-session sign-in time ──────────────────────────────────────────────────
 # Recorded for every way of signing in (password, passkey, single sign-on), so
 # sensitive actions like deleting an account can ask "did you sign in just

@@ -1,0 +1,57 @@
+{# The signed-in user's own visits to this place: only ever rendered for them. #}
+<div id="my-visits" x-data="{ adding: false }" class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+  <div class="flex items-center justify-between gap-2 mb-2">
+    <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">
+      My visits{% if my_visit_count %} <span class="text-slate-400 font-normal normal-case">· {{ my_visit_count }}</span>{% endif %}
+    </h2>
+    <a href="{% url 'my_visits' %}" class="text-xs font-medium text-brand hover:text-brand-dark">All my visits →</a>
+  </div>
+
+  {% if visit_error %}<p class="text-sm text-red-600 mb-2">{{ visit_error }}</p>{% endif %}
+
+  {% if my_visits %}
+  <ul class="divide-y divide-slate-100 mb-3 text-sm">
+    {% for v in my_visits %}
+    <li class="flex items-center gap-3 py-1.5">
+      <span class="text-slate-700 font-medium shrink-0">{{ v.visited_on|date:"M j, Y" }}</span>
+      <span class="text-slate-500 truncate flex-1">{{ v.note }}</span>
+      <form hx-post="{% url 'visit_delete' location.pk v.pk %}" hx-target="#my-visits" hx-swap="outerHTML"
+            data-confirm="Remove this visit?" data-confirm-ok="Remove" data-confirm-danger>
+        {% csrf_token %}
+        <button type="submit" class="text-slate-400 hover:text-red-600 px-2 py-1 -my-1" aria-label="Remove visit on {{ v.visited_on|date:'M j, Y' }}">✕</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if my_visit_count > my_visits|length %}
+  <p class="text-xs text-slate-400 mb-3">Showing your latest {{ my_visits|length }}.</p>
+  {% endif %}
+  {% endif %}
+
+  <div x-show="!adding" class="flex items-center gap-3 flex-wrap">
+    <form hx-post="{% url 'visit_add' location.pk %}" hx-target="#my-visits" hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="visited_on" value="{{ today }}">
+      <button type="submit" class="bg-brand hover:bg-brand-dark text-white text-sm font-semibold px-4 py-2 rounded-lg">
+        📍 I was here today
+      </button>
+    </form>
+    <button type="button" @click="adding = true" class="text-sm text-brand hover:text-brand-dark font-medium">Another day…</button>
+  </div>
+
+  <form x-show="adding" x-cloak hx-post="{% url 'visit_add' location.pk %}" hx-target="#my-visits" hx-swap="outerHTML"
+        class="space-y-2">
+    {% csrf_token %}
+    <div class="flex gap-2 flex-wrap">
+      <input type="date" name="visited_on" value="{{ today }}" max="{{ today }}" required aria-label="Date of visit"
+             class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
+      <input type="text" name="note" maxlength="280" placeholder="Note (optional)" aria-label="Note"
+             class="flex-1 min-w-0 border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
+    </div>
+    <div class="flex items-center gap-3">
+      <button type="submit" class="bg-brand hover:bg-brand-dark text-white text-sm font-semibold px-4 py-1.5 rounded-lg">Add visit</button>
+      <button type="button" @click="adding = false" class="text-sm text-slate-500 hover:text-slate-700">Cancel</button>
+    </div>
+  </form>
+  <p class="text-[11px] text-slate-400 mt-2">Only you can see your visits.</p>
+</div>

@@ -62,6 +62,7 @@ def _owned_counts(user):
         "reviews": LocationReview.objects.filter(user=user).count()
                    + ItemReview.objects.filter(user=user).count(),
         "notes": PrivateNote.objects.filter(user=user).count(),
+        "visits": user.visits.count(),
         "photos": Photo.objects.filter(uploaded_by=user).count(),
         "collections": Collection.objects.filter(created_by=user).count(),
         "places_added": Location.objects.filter(created_by=user).count(),
@@ -187,6 +188,7 @@ place_reviews.json / .csv          your ratings and reviews of places
 item_reviews.json                  your ratings and reviews of items/dishes
 private_notes.json                 your private notes (only you could see these)
 gluten_free_votes.json             your gluten-free votes
+visits.json                        the days you visited places
 collections.json                   your collections
 places_you_added.json              places you added (shared with everyone)
 photos.json + photos/              photos you uploaded
@@ -209,7 +211,7 @@ def download_my_data(request):
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as z:
         known = {"account.json", "place_reviews.json", "item_reviews.json", "private_notes.json",
                  "gluten_free_votes.json", "collections.json", "places_you_added.json", "photos.json",
-                 "reviews_you_added_for_others.json"}
+                 "reviews_you_added_for_others.json", "visits.json"}
         extra = "".join("{:<35}see file\n".format(n) for n in sorted(files) if n not in known)
         z.writestr("README.txt", _README.format(
             when=timezone.now().strftime("%Y-%m-%d %H:%M UTC"), username=user.username, extra=extra))

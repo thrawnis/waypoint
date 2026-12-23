@@ -40,6 +40,7 @@ from .common import _get_ip, _location_diff, _log, can_delete
 from .items import _annotated_items, _item_behalf_targets, _item_queryset_for_location
 from .linked_accounts import linked_account_ids
 from .reviews import _location_linked_targets
+from .visits import _place_visits_context
 
 
 # ── Friend group ratings ────────────────────────────────────────────────────
@@ -223,6 +224,7 @@ def location_detail(request, pk):
     return render(request, "tracker/location_detail.html", {
         "location": location,
         "my_private_note": _my_private_note_text(request.user, location),
+        **_place_visits_context(request.user, location),
         "item_form": ItemForm(),
         "photo_form": PhotoForm(location=location),
         "my_review": my_review,

@@ -24,6 +24,7 @@
       <li><a href="#items" class="text-brand hover:underline">Items &amp; dishes</a></li>
       <li><a href="#gluten-free" class="text-brand hover:underline">Gluten-free info &amp; votes</a></li>
       <li><a href="#photos" class="text-brand hover:underline">Photos</a></li>
+      <li><a href="#visits" class="text-brand hover:underline">Visits</a></li>
       <li><a href="#collections" class="text-brand hover:underline">Collections</a></li>
       <li><a href="#groups" class="text-brand hover:underline">Groups</a></li>
       <li><a href="#linked-accounts" class="text-brand hover:underline">Linked accounts</a></li>
@@ -89,6 +90,16 @@
       are removed when you upload. Only the
       person who uploaded a photo (or a superuser/admin) can rotate or delete it.
     </p>
+  </section>
+
+  <section id="visits" class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 scroll-mt-20">
+    <h2 class="text-lg font-bold text-slate-900">Visits</h2>
+    <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">
+      Keep a diary of where you've been: on a place's page, tap <strong>I was here today</strong> (or
+      <strong>Another day…</strong> to pick a date and add a note). <strong>My visits</strong> shows them
+      by month and on a map. Visits are private: only you can see them, not other users and not admins.
+    </p>
+    <div class="mt-3 text-sm"><a href="{% url 'my_visits' %}" class="font-semibold text-brand hover:underline">My visits →</a></div>
   </section>
 
   <section id="collections" class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 scroll-mt-20">

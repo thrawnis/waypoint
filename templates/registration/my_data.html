@@ -10,7 +10,7 @@
     </div>
     <div class="px-6 py-5 text-sm text-slate-600 space-y-3">
       <p>A ZIP file with everything Waypoint holds about you: your account details, reviews,
-        private notes, gluten-free votes, collections, the places you added and your photos.</p>
+        private notes, visits, gluten-free votes, collections, the places you added and your photos.</p>
       <p class="text-xs text-slate-400">It includes your private notes and email address, so keep it somewhere private.</p>
       <a href="{% url 'download_my_data' %}" download
          class="inline-block bg-brand hover:bg-brand-dark text-white font-semibold px-5 py-2.5 rounded-lg transition-colors">
@@ -30,6 +30,7 @@
         <ul class="list-disc pl-5 space-y-0.5">
           <li>{{ counts.reviews }} review{{ counts.reviews|pluralize }} and rating{{ counts.reviews|pluralize }}</li>
           <li>{{ counts.notes }} private note{{ counts.notes|pluralize }}</li>
+          <li>{{ counts.visits }} visit{{ counts.visits|pluralize }} in your visit history</li>
           <li>{{ counts.photos }} photo{{ counts.photos|pluralize }} you uploaded</li>
           <li>{{ counts.collections }} collection{{ counts.collections|pluralize }}</li>
           <li>Your gluten-free votes, group memberships, linked accounts, passkeys and sign-in settings</li>

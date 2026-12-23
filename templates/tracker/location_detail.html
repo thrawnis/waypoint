@@ -134,6 +134,9 @@
       <!-- The viewer's own private note (HTMX-swappable; nobody else's is ever shown) -->
       {% include "tracker/partials/private_note.html" %}
 
+      <!-- The viewer's own visit history here (private to them) -->
+      {% include "tracker/partials/visits.html" %}
+
       <!-- Photos section -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
         {% include "tracker/partials/photos_section.html" with location=location photo_form=photo_form %}

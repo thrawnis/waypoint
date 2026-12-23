@@ -55,6 +55,9 @@ urlpatterns = [
 
     # Collections
     path("near/", views.near_me, name="near_me"),
+    path("visits/", views.my_visits, name="my_visits"),
+    path("locations/<int:pk>/visits/add/", views.visit_add, name="visit_add"),
+    path("locations/<int:pk>/visits/<int:visit_pk>/delete/", views.visit_delete, name="visit_delete"),
     path("collections/", views.collection_list, name="collection_list"),
     path("collections/<int:pk>/", views.collection_detail, name="collection_detail"),
     path("collections/<int:pk>/edit/", views.collection_edit, name="collection_edit"),

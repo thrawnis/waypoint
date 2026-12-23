@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}My visits – Waypoint{% endblock %}
+
+{% block content %}
+{{ places|json_script:"visit-places" }}
+<div class="max-w-3xl mx-auto space-y-5">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">My visits</h1>
+    <p class="text-sm text-slate-500 mt-1">Where you've been. Only you can see this. Add a visit with
+      <strong>I was here</strong> on any place's page.</p>
+  </div>
+
+  {% if total %}
+  <div class="grid grid-cols-3 gap-3 text-center">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3">
+      <p class="text-2xl font-bold text-slate-900">{{ total }}</p><p class="text-xs text-slate-500">visit{{ total|pluralize }}</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3">
+      <p class="text-2xl font-bold text-slate-900">{{ place_count }}</p><p class="text-xs text-slate-500">place{{ place_count|pluralize }}</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3">
+      <p class="text-2xl font-bold text-slate-900">{{ this_year }}</p><p class="text-xs text-slate-500">in {{ year }}</p>
+    </div>
+  </div>
+
+  {% if GOOGLE_MAPS_KEY and places %}
+  <div id="visits-map" class="h-72 sm:h-96 rounded-xl border border-slate-200 shadow-sm overflow-hidden bg-slate-100"
+       role="region" aria-label="Map of places you've visited"></div>
+  {% endif %}
+
+  <div class="space-y-4">
+    {% for month, items in months %}
+    <section>
+      <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-2">{{ month|date:"F Y" }}</h2>
+      <ul class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100">
+        {% for v in items %}
+        <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
+          <span class="w-14 shrink-0 whitespace-nowrap text-slate-500">{{ v.visited_on|date:"D j" }}</span>
+          <a href="{% url 'location_detail' v.location_id %}" class="min-w-0 flex-1">
+            <span class="font-medium text-slate-800 hover:text-brand">{{ v.location.name }}</span>
+            {% if v.note %}<span class="block text-xs text-slate-500 truncate">{{ v.note }}</span>{% endif %}
+          </a>
+          <form method="post" action="{% url 'visit_delete' v.location_id v.pk %}"
+                data-confirm="Remove this visit?" data-confirm-ok="Remove" data-confirm-danger>
+            {% csrf_token %}<input type="hidden" name="from" value="history">
+            <button type="submit" class="text-slate-400 hover:text-red-600 px-2 py-1" aria-label="Remove visit">✕</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center text-sm text-slate-500">
+    No visits yet. Open a place and tap <strong>I was here today</strong>.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if GOOGLE_MAPS_KEY and places %}
+<script>
+  async function initVisitsMap() {
+    const places = JSON.parse(document.getElementById('visit-places').textContent);
+    const { Map, InfoWindow, LatLngBounds } = await google.maps.importLibrary('maps');
+    const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary('marker');
+    const map = new Map(document.getElementById('visits-map'), {
+      mapId: 'DEMO_MAP_ID', streetViewControl: false, mapTypeControl: false, fullscreenControl: false,
+    });
+    const info = new InfoWindow();
+    const bounds = new LatLngBounds();
+    for (const p of places) {
+      const pin = new PinElement({ background: '#6366f1', borderColor: '#4f46e5', glyphColor: '#fff',
+                                   glyph: p.count > 1 ? String(p.count) : '' });
+      const m = new AdvancedMarkerElement({ map, position: { lat: p.lat, lng: p.lng }, title: p.name, content: pin.element });
+      m.addListener('click', () => {
+        const box = document.createElement('div');
+        const a = document.createElement('a');
+        a.href = p.url; a.textContent = p.name; a.style.fontWeight = '600';
+        const meta = document.createElement('div');
+        meta.textContent = p.count + ' visit' + (p.count === 1 ? '' : 's') + ' · last ' + p.last;
+        meta.style.fontSize = '12px';
+        box.append(a, meta);
+        info.setContent(box); info.open({ map, anchor: m });
+      });
+      bounds.extend({ lat: p.lat, lng: p.lng });
+    }
+    if (places.length === 1) { map.setCenter(bounds.getCenter()); map.setZoom(14); }
+    else map.fitBounds(bounds, 40);
+  }
+</script>
+<script async src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_MAPS_KEY }}&v=weekly&loading=async&callback=initVisitsMap"></script>
+{% endif %}
+{% endblock %}
