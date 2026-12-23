@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from ..forms import RegisterForm
+from .. import push
 from ..models import (
     EmailVerification,
     PendingRegistration,
@@ -577,6 +578,8 @@ def two_factor_settings(request):
         "required": request.user.is_staff,
         "sso_identity": sso_identity,
         "sso_can_disconnect": request.user.has_usable_password() or bool(passkeys),
+        "push_public_key": push.public_key_b64(),
+        "push_devices": list(request.user.push_subscriptions.order_by("-created_at")),
     })
 
 

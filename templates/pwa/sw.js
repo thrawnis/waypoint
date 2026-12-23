@@ -84,3 +84,45 @@ self.addEventListener('fetch', (event) => {
     })))
   );
 });
+
+// ── Push notifications ───────────────────────────────────────────────────────
+// The server sends only generic text (no names, places or reviews) and a
+// same-site link. Each push must show a notification (Safari requires it).
+function safeUrl(url) {
+  try {
+    const u = new URL(url || '/', self.location.origin);
+    return u.origin === self.location.origin ? u.href : self.location.origin + '/';
+  } catch (e) {
+    return self.location.origin + '/';
+  }
+}
+
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch (e) { msg = {}; }
+  const title = typeof msg.title === 'string' && msg.title ? msg.title.slice(0, 60) : 'Waypoint';
+  const body = typeof msg.body === 'string' ? msg.body.slice(0, 200) : 'You have something new in Waypoint.';
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    tag: typeof msg.tag === 'string' ? msg.tag : undefined,
+    icon: STATIC_PREFIX + 'icons/icon-192.png',
+    badge: STATIC_PREFIX + 'icons/icon-192.png',
+    data: { url: safeUrl(msg.url) },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = safeUrl(event.notification.data && event.notification.data.url);
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of all) {
+      if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
+        await client.focus();
+        if ('navigate' in client) return client.navigate(url);
+        return undefined;
+      }
+    }
+    return self.clients.openWindow(url);
+  })());
+});

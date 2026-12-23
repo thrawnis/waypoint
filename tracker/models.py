@@ -666,6 +666,22 @@ class Visit(models.Model):
         return f"{self.user} at {self.location} on {self.visited_on}"
 
 
+class PushSubscription(models.Model):
+    """One browser/device that agreed to receive this user's notifications
+    (Web Push). The endpoint is the push service URL the browser gave us;
+    p256dh/auth are its keys for end-to-end encrypting the payload."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="push_subscriptions")
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    device = models.CharField(max_length=120, blank=True, help_text="Rough device description, for the user's list")
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.user} · {self.device or 'device'}"
+
+
 # ── Per-session sign-in time ──────────────────────────────────────────────────
 # Recorded for every way of signing in (password, passkey, single sign-on), so
 # sensitive actions like deleting an account can ask "did you sign in just

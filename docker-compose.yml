@@ -89,6 +89,9 @@ services:
       OIDC_DISABLE_LOCAL_LOGIN: ${OIDC_DISABLE_LOCAL_LOGIN:-False}
       OIDC_LOGOUT_FROM_PROVIDER: ${OIDC_LOGOUT_FROM_PROVIDER:-False}
       OIDC_TIMEOUT: ${OIDC_TIMEOUT:-10}
+      # Push notifications (docs/push-notifications.md)
+      WEBPUSH_VAPID_PRIVATE_KEY: ${WEBPUSH_VAPID_PRIVATE_KEY:-}
+      WEBPUSH_VAPID_SUBJECT: ${WEBPUSH_VAPID_SUBJECT:-}
     depends_on:
       db:
         condition: service_healthy

@@ -7,9 +7,11 @@ from django.contrib.auth.models import User
 from django.db.models import Avg, Count, Max
 from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from ..forms import ItemForm, ItemReviewForm
+from .. import push
 from ..models import AuditLog, Item, ItemReview, Location
 from ..permissions import is_superuser_role
 
@@ -285,6 +287,8 @@ def item_review_on_behalf(request, pk, item_pk):
     review.submitted_by = request.user
     review.subject_seen = False
     review.save()
+    if not existing:
+        push.notify([subject], "onbehalf", url=reverse("on_behalf_reviews"))
     _log(request, AuditLog.ACTION_UPDATE if existing else AuditLog.ACTION_CREATE, review,
          '{} review for "{}" in "{}" on behalf of {}: {}'.format(
              "Updated" if existing else "Added", item.name, location.name, subject.username,

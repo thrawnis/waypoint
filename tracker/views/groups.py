@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from .. import push
 from ..models import (
     AuditLog,
     FriendGroup,
@@ -103,7 +104,8 @@ def group_invite_preview(request, token):
     existing = FriendGroupJoinRequest.objects.filter(group=group, user=request.user).first()
 
     if request.method == "POST":
-        if existing and existing.status == FriendGroupJoinRequest.STATUS_PENDING:
+        already_pending = bool(existing and existing.status == FriendGroupJoinRequest.STATUS_PENDING)
+        if already_pending:
             pass  # already pending — no-op
         elif existing:
             existing.status = FriendGroupJoinRequest.STATUS_PENDING
@@ -114,6 +116,9 @@ def group_invite_preview(request, token):
             existing = FriendGroupJoinRequest.objects.create(group=group, user=request.user)
         _log(request, AuditLog.ACTION_CREATE, existing,
              'Requested to join group "{}"'.format(group.name))
+        if not already_pending:
+            members = [m.user for m in group.memberships.select_related("user")]
+            push.notify(members, "join_request", url=reverse("group_detail", args=[group.pk]))
         messages.success(request, "Request sent — a member of the group needs to approve it.")
         return redirect("group_invite_preview", token=token)
 

@@ -6,6 +6,7 @@ def app_version(request):
         "APP_VERSION": getattr(settings, "APP_VERSION", "dev"),
         "GOOGLE_MAPS_KEY": getattr(settings, "GOOGLE_MAPS_API_KEY", ""),
         "PWA_ENABLED": getattr(settings, "PWA_ENABLED", False),
+        "PUSH_ENABLED": bool(getattr(settings, "WEBPUSH_VAPID_PRIVATE_KEY", "")),
         "OIDC_ENABLED": getattr(settings, "OIDC_ENABLED", False),
         "OIDC_PROVIDER_NAME": getattr(settings, "OIDC_PROVIDER_NAME", ""),
         "LOCAL_LOGIN_ENABLED": not getattr(settings, "OIDC_DISABLE_LOCAL_LOGIN", False),

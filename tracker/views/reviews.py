@@ -4,9 +4,11 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from ..forms import LocationReviewForm
+from .. import push
 from ..models import AuditLog, Location, LocationReview
 
 from .common import _first_form_error, _log, _rating_text, _require_reason
@@ -128,6 +130,8 @@ def location_review_on_behalf(request, pk):
     review.submitted_by = request.user
     review.subject_seen = False       # surfaced to the subject on their next login
     review.save()
+    if not existing:
+        push.notify([subject], "onbehalf", url=reverse("on_behalf_reviews"))
     _log(request, AuditLog.ACTION_UPDATE if existing else AuditLog.ACTION_CREATE, review,
          '{} review for "{}" on behalf of {}: {}'.format(
              "Updated" if existing else "Added", location.name, subject.username, _rating_text(review.rating)))

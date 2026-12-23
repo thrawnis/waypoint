@@ -184,3 +184,15 @@ from .account import _EXTRA_COLLECTORS as _collectors  # noqa: E402
 from .visits import export_visits as _export_visits  # noqa: E402
 if _export_visits not in _collectors:
     _collectors.append(_export_visits)
+from .push_views import push_forget_device, push_subscribe, push_test, push_unsubscribe  # noqa: F401,E402
+
+
+def _export_push_devices(user):
+    return {"notification_devices.json": [
+        {"device": d.device, "turned_on": d.created_at.isoformat(),
+         "last_delivered": d.last_success_at.isoformat() if d.last_success_at else None}
+        for d in user.push_subscriptions.all()]}
+
+
+if _export_push_devices not in _collectors:
+    _collectors.append(_export_push_devices)

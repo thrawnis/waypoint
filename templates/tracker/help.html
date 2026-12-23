@@ -251,6 +251,13 @@
       {{ OIDC_PROVIDER_NAME }} already asked for your second factor, Waypoint won't ask again.
     </p>
     {% endif %}
+    {% if PUSH_ENABLED %}
+    <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+      <strong>Notifications:</strong> turn them on per device on the Account security page to hear
+      when a linked account adds a review for you or someone asks to join your group. They never
+      include names, places or reviews. On iPhone and iPad, open Waypoint from your Home Screen first.
+    </p>
+    {% endif %}
     <p class="text-sm text-slate-600 mt-2 leading-relaxed">
       <strong>Your data:</strong> download a ZIP of everything Waypoint holds about you (reviews,
       private notes, votes, collections, the places you added and your photos), or delete your

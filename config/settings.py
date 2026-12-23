@@ -242,3 +242,11 @@ if HTTPS_ENABLED:
     SECURE_HSTS_SECONDS = 31_536_000        # 1 year
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
+
+# ── Push notifications (docs/push-notifications.md) ───────────────────────────
+# Off until a VAPID key is set: `python manage.py generate_vapid_keys`.
+WEBPUSH_VAPID_PRIVATE_KEY = os.environ.get("WEBPUSH_VAPID_PRIVATE_KEY", "")
+# Contact for push services (Apple requires one): mailto: or https: URL.
+WEBPUSH_VAPID_SUBJECT = os.environ.get("WEBPUSH_VAPID_SUBJECT", "")
+WEBPUSH_TIMEOUT = int(os.environ.get("WEBPUSH_TIMEOUT", "10"))
+WEBPUSH_SEND_INLINE = False   # tests send synchronously
