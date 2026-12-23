@@ -1,8 +1,8 @@
-Django==5.0.9
+Django==5.2.20
 psycopg2-binary==2.9.10
 gunicorn==23.0.0
 dj-database-url==2.3.0
-whitenoise==6.8.2
+whitenoise==6.12.0
 Pillow==11.2.1
 # Admin "Maps usage" page: Cloud Monitoring + BigQuery billing export (REST via AuthorizedSession)
 google-auth==2.38.0
