@@ -11,18 +11,18 @@
       {# Step 1: pick a method. Only the methods that apply are shown. #}
       <div id="login-methods" class="space-y-3{% if show_password_form %} hidden{% endif %}">
         {% if OIDC_ENABLED %}
-        <a href="{% url 'oidc_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ btn }} {{ primary }}">
-          Login with SSO
+        <a id="sso-login-btn" href="{% url 'oidc_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ btn }} {{ primary }}">
+          SSO
         </a>
         {% endif %}
         {% if LOCAL_LOGIN_ENABLED %}
         <button id="passkey-login-btn" type="button" class="{{ btn }} {% if OIDC_ENABLED %}{{ plain }}{% else %}{{ primary }}{% endif %}">
-          Login with Passkey
+          Passkey
         </button>
         <p id="passkey-login-error" role="alert" class="text-red-500 text-xs text-center hidden"></p>
         {# A real link, so password login still works without JavaScript. #}
         <a id="password-login-btn" href="?method=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}" class="{{ btn }} {{ plain }}">
-          Login with Password
+          Password
         </a>
         {% endif %}
       </div>

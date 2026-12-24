@@ -57,7 +57,7 @@ OIDC_CLIENT_SECRET=the-random-password-from-step-1
 ```
 
 `OIDC_ISSUER` is Authelia's own URL (where `/.well-known/openid-configuration`
-lives). Then run `./rebuild.sh`. The sign-in page shows **Login with SSO**.
+lives). Then run `./rebuild.sh`. The sign-in page shows an **SSO** button.
 
 Optional:
 

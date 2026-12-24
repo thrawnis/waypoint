@@ -21,23 +21,23 @@ class LoginPageTests(AppTestCase):
     @override_settings(OIDC_DISABLE_LOCAL_LOGIN=False, **SSO)
     def test_three_buttons_with_sso(self):
         resp = self.page()
-        for label in ("Login with SSO", "Login with Passkey", "Login with Password"):
+        for label in ('id="sso-login-btn"', 'id="passkey-login-btn"', 'id="password-login-btn"'):
             self.assertContains(resp, label)
         self.assertFalse(self.form_is_open(resp))
 
     @override_settings(OIDC_ENABLED=False, OIDC_DISABLE_LOCAL_LOGIN=False)
     def test_no_sso_button_without_sso(self):
         resp = self.page()
-        self.assertNotContains(resp, "Login with SSO")
-        self.assertContains(resp, "Login with Passkey")
-        self.assertContains(resp, "Login with Password")
+        self.assertNotContains(resp, 'id="sso-login-btn"')
+        self.assertContains(resp, 'id="passkey-login-btn"')
+        self.assertContains(resp, 'id="password-login-btn"')
 
     @override_settings(OIDC_DISABLE_LOCAL_LOGIN=True, **SSO)
     def test_sso_only(self):
         resp = self.page()
-        self.assertContains(resp, "Login with SSO")
-        self.assertNotContains(resp, "Login with Passkey")
-        self.assertNotContains(resp, "Login with Password")
+        self.assertContains(resp, 'id="sso-login-btn"')
+        self.assertNotContains(resp, 'id="passkey-login-btn"')
+        self.assertNotContains(resp, 'id="password-login-btn"')
         self.assertNotContains(resp, 'name="password"')
 
     def test_password_form_opens_without_javascript(self):

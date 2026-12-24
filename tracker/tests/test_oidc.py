@@ -230,10 +230,10 @@ class FlowTests(OIDCTestCase):
         with self.settings(OIDC_ENABLED=False):
             self.assertEqual(self.client.get(reverse("oidc_login")).status_code, 404)
             self.assertEqual(self.client.get(reverse("oidc_callback")).status_code, 404)
-            self.assertNotContains(self.client.get(reverse("login")), "Login with SSO")
+            self.assertNotContains(self.client.get(reverse("login")), 'id="sso-login-btn"')
 
     def test_login_page_shows_the_button(self):
-        self.assertContains(self.client.get(reverse("login")), "Login with SSO")
+        self.assertContains(self.client.get(reverse("login")), 'id="sso-login-btn"')
 
     def test_unreachable_provider_gives_a_friendly_error(self):
         import requests
@@ -473,7 +473,7 @@ class LocalLoginAndLogoutTests(OIDCTestCase):
     def test_sso_only_mode(self):
         self.make_user("erin")
         page = self.client.get(reverse("login"))
-        self.assertContains(page, "Login with SSO")
+        self.assertContains(page, 'id="sso-login-btn"')
         self.assertNotContains(page, 'name="password"')
         self.assertNotContains(page, 'href="/accounts/register/"')
         self.client.post(reverse("login"), {"username": "erin", "password": "correct horse battery staple 1"})
