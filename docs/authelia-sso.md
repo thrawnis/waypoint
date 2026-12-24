@@ -64,7 +64,7 @@ Optional:
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `OIDC_PROVIDER_NAME` | `Authelia` | Name on the buttons. |
-| `OIDC_AUTO_CREATE_USERS` | `True` | People signing in with Authelia for the first time may choose to create a Waypoint account. `False`: they can only link an existing one. |
+| `OIDC_AUTO_CREATE_USERS` | `False` | `True`: people signing in with Authelia for the first time may choose to create a Waypoint account. `False`: they can only link an existing one. With `OIDC_DISABLE_LOCAL_LOGIN=True`, set this to `True` or nobody new can get in. |
 | `OIDC_LINK_BY_EMAIL` | `False` | `True`: a first-time Authelia login with a **verified** email that matches exactly one existing account signs into that account. Leave off unless you trust every email in Authelia. |
 | `OIDC_ALLOWED_GROUPS` | (anyone) | Comma-separated Authelia groups; only their members may sign in with Authelia. |
 | `OIDC_ADMIN_GROUP` | (unset) | Members of this Authelia group become Waypoint admins, and leaving it removes admin rights, at their next sign-in. Unset: admin rights are managed in Waypoint only. |
@@ -92,7 +92,7 @@ HTTPS: set `HTTPS_ENABLED=True` (as for passkeys) so the redirect URI is
   by itself. Waypoint asks, and the choice expires after 15 minutes:
   - **Link an existing account**: log in with your Waypoint password or passkey,
     then confirm. From then on either way works.
-  - **Create a new account**. Not offered if the email or username already
+  - **Create a new account**, only if `OIDC_AUTO_CREATE_USERS=True`. Not offered if the email or username already
     belongs to a Waypoint account, so nobody can take one over by creating a
     matching user in Authelia.
 - `OIDC_LINK_BY_EMAIL=True` skips the question when a verified email matches an

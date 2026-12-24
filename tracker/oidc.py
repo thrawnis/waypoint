@@ -14,7 +14,7 @@ Account rules (see docs/authelia-sso.md):
   - A provider login Waypoint doesn't know never creates or links an account by
     itself. The person is asked (oidc_welcome): log in to an existing account
     and confirm linking it (oidc_link), or create a new one (only offered when
-    OIDC_AUTO_CREATE_USERS is on and the email/username are free). The checked
+    OIDC_AUTO_CREATE_USERS is on (off by default) and the email/username are free). The checked
     claims wait in the session meanwhile. The one exception is
     OIDC_LINK_BY_EMAIL (off by default), which links by verified email.
   - The usual gates still apply afterwards: Terms, email verification, admin
@@ -418,7 +418,9 @@ def _why_not_create(claims):
     """Why this provider login can't get a new account (shown as-is), or ""."""
     name, email, username = provider_name(), _claimed_email(claims), _claimed_username(claims)
     if not settings.OIDC_AUTO_CREATE_USERS:
-        return "New accounts can't be created with {} here. Ask an admin if you need one.".format(name)
+        if settings.OIDC_DISABLE_LOCAL_LOGIN:
+            return "New accounts can't be created with {} here. Ask an admin if you need one.".format(name)
+        return "New here? Cancel and register for an account first."
     if email and User.objects.filter(email__iexact=email).exists():
         return "A Waypoint account with this email already exists."
     if not username:

@@ -445,6 +445,15 @@ class UnknownLoginTests(OIDCTestCase):
         self.assertContains(page, self.LINK_LOGIN)
         self.assertNotContains(page, 'id="sso-create"')
 
+    @override_settings(OIDC_AUTO_CREATE_USERS=False)
+    def test_only_linking_when_creation_is_off(self):
+        self.sign_in(create=False)
+        page = self.client.get(reverse("oidc_welcome"))
+        self.assertContains(page, self.LINK_LOGIN)
+        self.assertNotContains(page, 'id="sso-create"')
+        self.client.post(reverse("oidc_welcome"), {"action": "create"})
+        self.assertFalse(User.objects.exists())
+
     def test_cancel_and_expiry_forget_the_login(self):
         self.sign_in(create=False)
         self.client.post(reverse("oidc_welcome"), {"action": "cancel"})
