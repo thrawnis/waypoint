@@ -96,6 +96,10 @@ def login_view(request):
         return redirect("location_list")
     form = AuthenticationForm(request, data=request.POST or None)
     nxt = _safe_next(request.POST.get("next") or request.GET.get("next") or "")
+    # The page opens on the login buttons; go straight to the password form
+    # after a failed attempt, or when asked for (the no-JavaScript link).
+    ctx = {"form": form, "next": nxt,
+           "show_password_form": request.method == "POST" or request.GET.get("method") == "password"}
     if request.method == "POST" and settings.OIDC_DISABLE_LOCAL_LOGIN:
         # Single sign-on only (OIDC_DISABLE_LOCAL_LOGIN): the form isn't shown
         # and a posted password is refused.
@@ -105,7 +109,7 @@ def login_view(request):
         ip = _get_ip(request)
         if _login_throttled(username, ip):
             messages.error(request, "Too many failed attempts. Please wait a few minutes and try again.")
-            return render(request, "registration/login.html", {"form": form, "next": nxt})
+            return render(request, "registration/login.html", ctx)
         if form.is_valid():
             _login_clear(username, ip)
             user = form.get_user()
@@ -120,7 +124,7 @@ def login_view(request):
             return redirect(nxt or "location_list")
         # Invalid credentials — count it toward the throttle.
         _login_record_failure(username, ip)
-    return render(request, "registration/login.html", {"form": form, "next": nxt})
+    return render(request, "registration/login.html", ctx)
 
 
 def logout_view(request):

@@ -2,69 +2,56 @@
 {% block title %}Sign In – Waypoint{% endblock %}
 
 {% block content %}
+{% with btn="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg border transition-colors disabled:opacity-60 disabled:cursor-not-allowed" primary="bg-brand hover:bg-brand-dark border-transparent text-white" plain="bg-white border-slate-200 hover:border-slate-300 text-slate-700" %}
 <div class="min-h-[60vh] flex items-center justify-center">
   <div class="w-full max-w-sm">
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
-      <h1 class="text-2xl font-bold text-slate-900 mb-1">Welcome back</h1>
-      <p class="text-sm text-slate-500 mb-6">Sign in to add or edit waypoints.</p>
+      <h1 class="text-2xl font-bold text-slate-900 text-center mb-6">Login</h1>
 
-      {% if not LOCAL_LOGIN_ENABLED %}
-      {% if OIDC_ENABLED %}
-      <a href="{% url 'oidc_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
-         class="w-full flex items-center justify-center gap-2 {% if LOCAL_LOGIN_ENABLED %}bg-white border border-slate-200 hover:border-slate-300 text-slate-700{% else %}bg-brand hover:bg-brand-dark text-white{% endif %}
-                font-semibold py-2.5 rounded-lg transition-colors">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
-        </svg>
-        Sign in with {{ OIDC_PROVIDER_NAME }}
-      </a>
-      {% endif %}
-      {% else %}
-      <form method="post" class="space-y-4">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ next }}">
-        {% for field in form %}
-        <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">{{ field.label }}</label>
-          {{ field }}
-          {% if field.errors %}
-          <p class="text-red-500 text-xs mt-1">{{ field.errors|join:", " }}</p>
-          {% endif %}
-        </div>
-        {% endfor %}
-        {% if form.non_field_errors %}
-        <p class="text-red-500 text-sm">{{ form.non_field_errors|join:", " }}</p>
+      {# Step 1: pick a method. Only the methods that apply are shown. #}
+      <div id="login-methods" class="space-y-3{% if show_password_form %} hidden{% endif %}">
+        {% if OIDC_ENABLED %}
+        <a href="{% url 'oidc_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ btn }} {{ primary }}">
+          Login with SSO
+        </a>
         {% endif %}
-        <button type="submit"
-                class="w-full bg-brand hover:bg-brand-dark text-white font-semibold py-2.5 rounded-lg transition-colors">
-          Sign in
+        {% if LOCAL_LOGIN_ENABLED %}
+        <button id="passkey-login-btn" type="button" class="{{ btn }} {% if OIDC_ENABLED %}{{ plain }}{% else %}{{ primary }}{% endif %}">
+          Login with Passkey
         </button>
-      </form>
-
-      <div class="flex items-center gap-3 my-5">
-        <div class="flex-1 border-t border-slate-200"></div>
-        <span class="text-xs text-slate-400">or</span>
-        <div class="flex-1 border-t border-slate-200"></div>
+        <p id="passkey-login-error" role="alert" class="text-red-500 text-xs text-center hidden"></p>
+        {# A real link, so password login still works without JavaScript. #}
+        <a id="password-login-btn" href="?method=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}" class="{{ btn }} {{ plain }}">
+          Login with Password
+        </a>
+        {% endif %}
       </div>
 
-      <p id="passkey-login-error" class="text-red-500 text-xs mb-2 hidden"></p>
-      <button id="passkey-login-btn" type="button"
-              class="w-full bg-white border border-slate-200 hover:border-slate-300 text-slate-700
-                     font-semibold py-2.5 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
-        🔑 Sign in with a passkey
-      </button>
-      {% if OIDC_ENABLED %}<div class="mt-3">{% if OIDC_ENABLED %}
-      <a href="{% url 'oidc_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
-         class="w-full flex items-center justify-center gap-2 {% if LOCAL_LOGIN_ENABLED %}bg-white border border-slate-200 hover:border-slate-300 text-slate-700{% else %}bg-brand hover:bg-brand-dark text-white{% endif %}
-                font-semibold py-2.5 rounded-lg transition-colors">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
-        </svg>
-        Sign in with {{ OIDC_PROVIDER_NAME }}
-      </a>
-      {% endif %}</div>{% endif %}
+      {# Step 2, password only: opens in place of the buttons. #}
+      {% if LOCAL_LOGIN_ENABLED %}
+      <div id="password-login"{% if not show_password_form %} class="hidden"{% endif %}>
+        <form method="post" class="space-y-4">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          {% for field in form %}
+          <div>
+            <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ field.errors|join:", " }}</p>
+            {% endif %}
+          </div>
+          {% endfor %}
+          {% if form.non_field_errors %}
+          <p class="text-red-500 text-sm">{{ form.non_field_errors|join:", " }}</p>
+          {% endif %}
+          <button type="submit" class="{{ btn }} {{ primary }}">Login</button>
+        </form>
+        <a id="login-back" href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
+           class="block text-sm text-slate-500 hover:text-slate-700 text-center mt-4">← Other ways to login</a>
+      </div>
 
-      <p class="text-sm text-slate-500 text-center mt-5">
+      <p class="text-sm text-slate-500 text-center mt-6">
         No account?
         <a href="{% url 'register' %}" class="text-brand font-medium hover:underline">Register</a>
       </p>
@@ -72,7 +59,23 @@
     </div>
   </div>
 </div>
+{% endwith %}
 
+<script>
+// Switch between the login buttons and the password form without a page load.
+(function () {
+  const methods = document.getElementById('login-methods');
+  const panel = document.getElementById('password-login');
+  if (!panel) return;   // single sign-on only
+  function show(password) {
+    methods.classList.toggle('hidden', password);
+    panel.classList.toggle('hidden', !password);
+    if (password) panel.querySelector('input[name="username"]').focus();
+  }
+  document.getElementById('password-login-btn').addEventListener('click', (e) => { e.preventDefault(); show(true); });
+  document.getElementById('login-back').addEventListener('click', (e) => { e.preventDefault(); show(false); });
+})();
+</script>
 <script>
 (function () {
   const CSRF_TOKEN = '{{ csrf_token }}';
