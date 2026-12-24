@@ -20,7 +20,7 @@ from django.urls import reverse
 
 from tracker import oidc
 from tracker.models import EmailVerification, OIDCIdentity, TermsAcceptance, TOTPDevice, WebAuthnCredential
-from tracker.tests.helpers import AppTestCase
+from tracker.tests.helpers import TEST_PASSWORD, AppTestCase
 
 ISSUER = "https://auth.example.com"
 CLIENT_ID = "waypoint"
@@ -151,10 +151,15 @@ class OIDCTestCase(AppTestCase):
         self.provider.nonce = q.get("nonce")
         return q
 
-    def sign_in(self, code="the-code", tamper_state=False, **start_params):
+    def sign_in(self, code="the-code", tamper_state=False, create=True, **start_params):
+        """Sign in with the provider. If the login is unknown, `create` presses
+        "Create a new account" on the page that asks."""
         q = self.start(**start_params)
         state = "wrong" if tamper_state else q["state"]
-        return self.client.get(reverse("oidc_callback"), {"code": code, "state": state})
+        resp = self.client.get(reverse("oidc_callback"), {"code": code, "state": state})
+        if create and resp["Location"] == reverse("oidc_welcome"):
+            resp = self.client.post(reverse("oidc_welcome"), {"action": "create"})
+        return resp
 
     def signed_in_as(self):
         uid = self.client.session.get("_auth_user_id")
@@ -311,7 +316,7 @@ class AccountMatchingTests(OIDCTestCase):
         self.make_user("alice2", )
         User.objects.filter(username="alice2").update(email="alice@example.com")
         resp = self.sign_in()
-        self.assertRedirects(resp, reverse("login"), fetch_redirect_response=False)
+        self.assertRedirects(resp, reverse("oidc_welcome"), fetch_redirect_response=False)
         self.assertIsNone(self.signed_in_as())
         self.assertFalse(OIDCIdentity.objects.exists())
 
@@ -367,6 +372,106 @@ class AccountMatchingTests(OIDCTestCase):
         self.provider.userinfo = {"groups": []}
         self.sign_in()
         self.assertFalse(User.objects.get(username="alice").is_staff)
+
+
+class UnknownLoginTests(OIDCTestCase):
+    """A provider login with no Waypoint account: ask, never decide."""
+
+    LINK_LOGIN = "/accounts/login/?next=/accounts/oidc/link/"
+
+    def local_login(self, user):
+        return self.client.post(reverse("login"), {
+            "username": user.username, "password": TEST_PASSWORD, "next": reverse("oidc_link")})
+
+    def test_nothing_is_created_until_asked(self):
+        resp = self.sign_in(create=False)
+        self.assertRedirects(resp, reverse("oidc_welcome"), fetch_redirect_response=False)
+        page = self.client.get(reverse("oidc_welcome"))
+        self.assertContains(page, 'id="sso-create"')
+        self.assertContains(page, self.LINK_LOGIN)
+        self.assertFalse(User.objects.exists())
+        self.assertFalse(OIDCIdentity.objects.exists())
+        self.assertIsNone(self.signed_in_as())
+
+    def test_link_after_local_login_needs_a_yes(self):
+        bob = self.make_user("bob")
+        self.sign_in(create=False, next="/visits/")
+        page = self.client.get(self.LINK_LOGIN)
+        self.assertContains(page, "existing Waypoint account")
+        self.assertNotContains(page, 'id="sso-login-btn"')
+        self.assertRedirects(self.local_login(bob), reverse("oidc_link"), fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse("oidc_link")), "Link accounts?")
+        self.assertFalse(OIDCIdentity.objects.exists())
+        resp = self.client.post(reverse("oidc_link"), {"action": "link"})
+        self.assertEqual(resp["Location"], "/visits/")
+        self.assertEqual(OIDCIdentity.objects.get(subject="sub-alice").user, bob)
+        self.client.logout()
+        self.sign_in(create=False)
+        self.assertEqual(self.signed_in_as(), "bob")
+
+    def test_declining_leaves_the_account_alone(self):
+        bob = self.make_user("bob")
+        self.sign_in(create=False)
+        self.local_login(bob)
+        self.client.post(reverse("oidc_link"), {"action": "skip"})
+        self.assertFalse(OIDCIdentity.objects.exists())
+        self.assertEqual(self.signed_in_as(), "bob")
+        self.client.post(reverse("oidc_link"), {"action": "link"})   # the offer is gone
+        self.assertFalse(OIDCIdentity.objects.exists())
+
+    def test_link_goes_through_waypoint_2fa(self):
+        bob = self.make_user("bob")
+        TOTPDevice.objects.create(user=bob, secret="JBSWY3DPEHPK3PXP", confirmed=True)
+        self.sign_in(create=False)
+        self.assertRedirects(self.local_login(bob), reverse("two_factor_verify"), fetch_redirect_response=False)
+        self.client.post(reverse("oidc_link"), {"action": "link"})
+        self.assertFalse(OIDCIdentity.objects.exists())
+        self.assertEqual(self.client.session["pre_2fa_next"], reverse("oidc_link"))
+
+    def test_account_linked_to_another_login_is_not_relinked(self):
+        bob = self.make_user("bob")
+        OIDCIdentity.objects.create(user=bob, issuer=ISSUER, subject="sub-other")
+        self.sign_in(create=False)
+        self.local_login(bob)
+        self.client.post(reverse("oidc_link"), {"action": "link"})
+        self.assertEqual(OIDCIdentity.objects.get().subject, "sub-other")
+
+    def test_taken_username_only_offers_linking(self):
+        self.make_user("Alice")
+        User.objects.update(email="someone@example.com")   # only the name matches
+        self.sign_in(create=False)
+        page = self.client.get(reverse("oidc_welcome"))
+        self.assertContains(page, "already taken")
+        self.assertContains(page, self.LINK_LOGIN)
+        self.assertNotContains(page, 'id="sso-create"')
+
+    def test_cancel_and_expiry_forget_the_login(self):
+        self.sign_in(create=False)
+        self.client.post(reverse("oidc_welcome"), {"action": "cancel"})
+        self.client.post(reverse("oidc_welcome"), {"action": "create"})
+        self.assertFalse(User.objects.exists())
+        self.sign_in(create=False)
+        with mock.patch.object(oidc, "_PENDING_TTL", -1):
+            resp = self.client.post(reverse("oidc_welcome"), {"action": "create"})
+        self.assertRedirects(resp, reverse("login"), fetch_redirect_response=False)
+        self.assertFalse(User.objects.exists())
+
+    def test_welcome_without_a_provider_login(self):
+        resp = self.client.post(reverse("oidc_welcome"), {"action": "create"})
+        self.assertRedirects(resp, reverse("login"), fetch_redirect_response=False)
+        self.assertFalse(User.objects.exists())
+
+    @override_settings(OIDC_DISABLE_LOCAL_LOGIN=True)
+    def test_sso_only_still_asks_before_creating(self):
+        self.sign_in(create=False)
+        page = self.client.get(reverse("oidc_welcome"))
+        self.assertContains(page, 'id="sso-create"')
+        self.assertNotContains(page, 'id="sso-link-existing"')
+        self.assertFalse(User.objects.exists())
+
+    @override_settings(OIDC_DISABLE_LOCAL_LOGIN=True, OIDC_AUTO_CREATE_USERS=False)
+    def test_refused_when_there_is_nothing_to_choose(self):
+        self.assertRedirects(self.sign_in(create=False), reverse("login"), fetch_redirect_response=False)
 
 
 class TwoFactorTests(OIDCTestCase):

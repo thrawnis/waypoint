@@ -246,8 +246,8 @@
     {% if OIDC_ENABLED %}
     <p class="text-sm text-slate-600 mt-2 leading-relaxed">
       <strong>Single sign-on:</strong> you can sign in with your <strong>{{ OIDC_PROVIDER_NAME }}</strong>
-      account. If you already had a Waypoint account, sign in the usual way once, then use
-      <strong>Connect {{ OIDC_PROVIDER_NAME }}</strong> on the Account security page. If
+      account. The first time, Waypoint asks whether to link it to an account you already have or
+      create a new one. You can also link it from the Account security page. If
       {{ OIDC_PROVIDER_NAME }} already asked for your second factor, Waypoint won't ask again.
     </p>
     {% endif %}

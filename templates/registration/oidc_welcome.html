@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Finish signing in – Waypoint{% endblock %}
+
+{% block content %}
+{% with btn="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg border transition-colors disabled:opacity-60 disabled:cursor-not-allowed" primary="bg-brand hover:bg-brand-dark border-transparent text-white" plain="bg-white border-slate-200 hover:border-slate-300 text-slate-700" %}
+<div class="min-h-[60vh] flex items-center justify-center">
+  <div class="w-full max-w-sm">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
+      <h1 class="text-2xl font-bold text-slate-900 text-center mb-2">Almost there</h1>
+      <p class="text-sm text-slate-500 text-center mb-6 break-words">
+        Your {{ OIDC_PROVIDER_NAME }} login{% if sso_username or sso_email %}
+        <strong class="text-slate-700">{{ sso_username|default:sso_email }}</strong>{% endif %}
+        isn't linked to a Waypoint account yet.
+      </p>
+      {% if why_not_create %}
+      <p class="text-sm text-slate-600 text-center mb-6 break-words">{{ why_not_create }}{% if LOCAL_LOGIN_ENABLED %} If you have an account, log in to link it.{% endif %}</p>
+      {% endif %}
+      <form method="post" class="space-y-3">
+        {% csrf_token %}
+        {% if LOCAL_LOGIN_ENABLED %}
+        <a id="sso-link-existing" href="{% url 'login' %}?next={% url 'oidc_link' %}" class="{{ btn }} {{ primary }}">Link an existing account</a>
+        {% endif %}
+        {% if not why_not_create %}
+        <button id="sso-create" type="submit" name="action" value="create" class="{{ btn }} {% if LOCAL_LOGIN_ENABLED %}{{ plain }}{% else %}{{ primary }}{% endif %}">Create a new account</button>
+        {% endif %}
+        <button type="submit" name="action" value="cancel" class="block w-full text-sm text-slate-500 hover:text-slate-700 text-center pt-3">Cancel</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endwith %}
+{% endblock %}

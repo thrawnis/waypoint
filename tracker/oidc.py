@@ -11,11 +11,12 @@ out of the ID token by default.
 Account rules (see docs/authelia-sso.md):
   - A provider login is tied to one Waypoint account by its (issuer, subject)
     pair — never by a username or email that could change or be reused.
-  - A first-time provider login creates a new account (OIDC_AUTO_CREATE_USERS),
-    but is NEVER silently attached to an existing account with the same email
-    or username, unless OIDC_LINK_BY_EMAIL is on and the provider says the
-    email is verified. Otherwise the person signs in the old way once and
-    connects the provider under Account security.
+  - A provider login Waypoint doesn't know never creates or links an account by
+    itself. The person is asked (oidc_welcome): log in to an existing account
+    and confirm linking it (oidc_link), or create a new one (only offered when
+    OIDC_AUTO_CREATE_USERS is on and the email/username are free). The checked
+    claims wait in the session meanwhile. The one exception is
+    OIDC_LINK_BY_EMAIL (off by default), which links by verified email.
   - The usual gates still apply afterwards: Terms, email verification, admin
     2FA. Waypoint's own 2FA step is skipped only when the provider reports it
     already did multi-factor authentication (OIDC_TRUST_PROVIDER_MFA).
@@ -39,9 +40,10 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.http import Http404
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from .models import EmailVerification, OIDCIdentity, WebAuthnCredential
@@ -52,10 +54,12 @@ logger = logging.getLogger(__name__)
 
 _DISCOVERY_TTL = 3600
 _FLOW_TTL = 600            # an unfinished sign-in attempt expires after 10 minutes
+_PENDING_TTL = 900         # time to choose between linking and creating an account
 _MAX_PENDING_FLOWS = 5     # several tabs may start a sign-in at once
 _CLOCK_LEEWAY = 60
 _SESSION_FLOWS = "oidc_flows"
 _SESSION_ID_TOKEN = "oidc_id_token"
+_SESSION_PENDING = "oidc_pending"   # a checked provider login with no Waypoint account yet
 _BACKEND = "tracker.auth_backends.CaseInsensitiveModelBackend"
 _MFA_FACTORS = {"otp", "hwk", "swk", "sc", "pop", "fpt", "face", "iris", "retina", "vbm"}
 
@@ -379,59 +383,100 @@ def _mark_email_verified(user, claims):
             user=user, defaults={"verified": True, "verified_at": timezone.now()})
 
 
-def _account_for(claims):
-    """The Waypoint user for this provider login, linking or creating one as
-    the settings allow. Raises SignInRefused with a message for the person."""
+def _claimed_email(claims):
+    return (claims.get("email") or "").strip()
+
+
+def _claimed_username(claims):
+    return _clean_username(claims.get(settings.OIDC_USERNAME_CLAIM) or "")
+
+
+def _find_account(claims):
+    """(user, identity) for this provider login, or None if no Waypoint account
+    is connected to it. Only OIDC_LINK_BY_EMAIL may connect one here."""
     issuer, sub = _issuer(), claims["sub"]
     identity = OIDCIdentity.objects.select_related("user").filter(issuer=issuer, subject=sub).first()
     if identity:
         return identity.user, identity
+    email = _claimed_email(claims)
+    if not (settings.OIDC_LINK_BY_EMAIL and email and claims.get("email_verified") is True):
+        return None
+    same_email = list(User.objects.filter(email__iexact=email)[:2])
+    if len(same_email) != 1:
+        return None
+    user = same_email[0]
+    if OIDCIdentity.objects.filter(user=user, issuer=issuer).exists():
+        raise SignInRefused("That Waypoint account is already connected to a different {} login."
+                            .format(provider_name()))
+    identity = OIDCIdentity.objects.create(user=user, issuer=issuer, subject=sub,
+                                           email=email[:254], username=_claimed_username(claims))
+    logger.info("OIDC: linked %s to existing user %s by verified email", sub, user.username)
+    return user, identity
 
-    name = provider_name()
-    email = (claims.get("email") or "").strip()
-    username = _clean_username(claims.get(settings.OIDC_USERNAME_CLAIM) or "")
-    connect_hint = ("Sign in with your Waypoint password or passkey, then connect {} under "
-                    "Account security → Single sign-on.".format(name))
 
-    same_email = list(User.objects.filter(email__iexact=email)) if email else []
-    if same_email:
-        if (settings.OIDC_LINK_BY_EMAIL and claims.get("email_verified") is True
-                and len(same_email) == 1):
-            user = same_email[0]
-            if OIDCIdentity.objects.filter(user=user, issuer=issuer).exists():
-                raise SignInRefused("That Waypoint account is already connected to a different {} login."
-                                    .format(name))
-            identity = OIDCIdentity.objects.create(user=user, issuer=issuer, subject=sub,
-                                                   email=email, username=username)
-            logger.info("OIDC: linked %s to existing user %s by verified email", sub, user.username)
-            return user, identity
-        raise SignInRefused("A Waypoint account with this email already exists. " + connect_hint)
-    if not username:
-        raise SignInRefused("{} didn't send a username, so no account could be created.".format(name))
-    if User.objects.filter(username__iexact=username).exists():
-        raise SignInRefused("The username “{}” is already taken on Waypoint. If it's yours, {}"
-                            .format(username, connect_hint[0].lower() + connect_hint[1:]))
+def _why_not_create(claims):
+    """Why this provider login can't get a new account (shown as-is), or ""."""
+    name, email, username = provider_name(), _claimed_email(claims), _claimed_username(claims)
     if not settings.OIDC_AUTO_CREATE_USERS:
-        raise SignInRefused("No Waypoint account is connected to this {} login. Ask an admin to "
-                            "create one for you, or {}".format(name, connect_hint[0].lower() + connect_hint[1:]))
+        return "New accounts can't be created with {} here. Ask an admin if you need one.".format(name)
+    if email and User.objects.filter(email__iexact=email).exists():
+        return "A Waypoint account with this email already exists."
+    if not username:
+        return "{} didn't send a username, so a new account can't be created.".format(name)
+    if User.objects.filter(username__iexact=username).exists():
+        return "The username “{}” is already taken on Waypoint.".format(username)
     if settings.REQUIRE_EMAIL_VERIFICATION and not email:
-        raise SignInRefused("{} didn't send an email address, which Waypoint needs.".format(name))
+        return "{} didn't send an email address, which a new account needs.".format(name)
+    return ""
+
+
+def _create_account(claims):
+    """Create the account the person asked for. Raises SignInRefused."""
+    reason = _why_not_create(claims)
+    if reason:
+        raise SignInRefused(reason)
+    email, username = _claimed_email(claims), _claimed_username(claims)
+    verified = claims.get("email_verified") is True
     try:
         with transaction.atomic():
             user = User(username=username, email=email)
             user.set_unusable_password()   # signs in through the provider only
             user.save()
-            identity = OIDCIdentity.objects.create(user=user, issuer=issuer, subject=sub,
+            identity = OIDCIdentity.objects.create(user=user, issuer=_issuer(), subject=claims["sub"],
                                                    email=email, username=username)
             EmailVerification.objects.create(
-                user=user, verified=claims.get("email_verified") is True,
-                verified_at=timezone.now() if claims.get("email_verified") is True else None)
+                user=user, verified=verified, verified_at=timezone.now() if verified else None)
     except IntegrityError:
         raise SignInRefused("Couldn't create your account just now. Please try again.")
     from .views import _make_admin_if_first
     _make_admin_if_first(user)   # same rule as registration: a fresh install's first account
-    logger.info("OIDC: created user %s for %s", user.username, sub)
+    logger.info("OIDC: created user %s for %s", user.username, claims["sub"])
     return user, identity
+
+
+def _set_pending(request, claims, nxt, id_token):
+    keep = {"sub", "email", "email_verified", "amr", settings.OIDC_USERNAME_CLAIM, settings.OIDC_GROUPS_CLAIM}
+    request.session[_SESSION_PENDING] = {
+        "issuer": _issuer(), "created": time.time(), "next": nxt,
+        "claims": {k: v for k, v in claims.items() if k in keep},
+        "id_token": id_token if settings.OIDC_LOGOUT_FROM_PROVIDER else "",
+    }
+
+
+def pending_login(request):
+    """The checked provider login waiting for the person's choice, or None."""
+    pending = request.session.get(_SESSION_PENDING)
+    if not pending:
+        return None
+    if not enabled() or pending["issuer"] != _issuer() or time.time() - pending["created"] > _PENDING_TTL:
+        del request.session[_SESSION_PENDING]
+        return None
+    return pending
+
+
+def _pending_context(pending):
+    claims = pending["claims"]
+    return {"sso_username": _claimed_username(claims), "sso_email": _claimed_email(claims)}
 
 
 # ── Views ───────────────────────────────────────────────────────────────────
@@ -516,41 +561,60 @@ def oidc_callback(request):
     return _finish_login(request, flow, merged, tokens["id_token"])
 
 
-def _finish_connect(request, flow, claims):
+def _connect(request, user, claims):
+    """Connect a checked provider login to `user`; tells them how it went."""
     name = provider_name()
-    user = request.user
-    if not user.is_authenticated or user.pk != flow["user"]:
-        messages.error(request, "Your session changed during sign-in. Please try again.")
-        return redirect("login")
     existing = OIDCIdentity.objects.filter(issuer=_issuer(), subject=claims["sub"]).first()
     if existing and existing.user_id != user.pk:
         messages.error(request, "That {} login is already connected to another Waypoint account.".format(name))
-        return redirect("two_factor_settings")
+        return False
     if not existing:
         if OIDCIdentity.objects.filter(user=user, issuer=_issuer()).exists():
             messages.error(request, "Your account is already connected to a different {} login. "
                                     "Disconnect it first.".format(name))
-            return redirect("two_factor_settings")
+            return False
         OIDCIdentity.objects.create(
             user=user, issuer=_issuer(), subject=claims["sub"],
-            email=(claims.get("email") or "")[:254],
-            username=_clean_username(claims.get(settings.OIDC_USERNAME_CLAIM) or ""))
+            email=_claimed_email(claims)[:254], username=_claimed_username(claims))
         from .views import _log
         _log(request, "create", user, "Connected {} single sign-on".format(name))
     _mark_email_verified(user, claims)
     messages.success(request, "{} connected. You can now sign in with it.".format(name))
+    return True
+
+
+def _finish_connect(request, flow, claims):
+    user = request.user
+    if not user.is_authenticated or user.pk != flow["user"]:
+        messages.error(request, "Your session changed during sign-in. Please try again.")
+        return redirect("login")
+    _connect(request, user, claims)
     return redirect("two_factor_settings")
 
 
 def _finish_login(request, flow, claims, id_token):
     if request.user.is_authenticated:
         logout(request)   # never mix two people's sessions
+    request.session.pop(_SESSION_PENDING, None)   # a newer sign-in replaces an unfinished one
+    from .views import _safe_next
+    nxt = _safe_next(flow.get("next") or "")
     try:
         _check_groups(claims)
-        user, identity = _account_for(claims)
+        found = _find_account(claims)
+        if not found:
+            # Unknown here: ask before creating or linking anything.
+            reason = _why_not_create(claims)
+            if reason and settings.OIDC_DISABLE_LOCAL_LOGIN:
+                raise SignInRefused(reason)   # nothing to choose from
+            _set_pending(request, claims, nxt, id_token)
+            return redirect("oidc_welcome")
     except SignInRefused as e:
         messages.error(request, str(e))
         return redirect("login")
+    return _sign_in(request, *found, claims, nxt, id_token)
+
+
+def _sign_in(request, user, identity, claims, nxt, id_token):
     if not user.is_active:
         messages.error(request, "This account has been deactivated.")
         return redirect("login")
@@ -560,8 +624,6 @@ def _finish_login(request, flow, claims, id_token):
     identity.last_login_at = timezone.now()
     identity.save(update_fields=["last_login_at"])
 
-    from .views import _safe_next
-    nxt = _safe_next(flow.get("next") or "")
     mfa_done = settings.OIDC_TRUST_PROVIDER_MFA and provider_did_mfa(claims)
     if user_has_mfa(user) and not mfa_done:
         # Same second step as a password sign-in.
@@ -575,6 +637,57 @@ def _finish_login(request, flow, claims, id_token):
     if settings.OIDC_LOGOUT_FROM_PROVIDER:
         request.session[_SESSION_ID_TOKEN] = id_token
     return redirect(nxt or "location_list")
+
+
+def _pending_expired(request):
+    messages.info(request, "That {} sign-in has expired. Please try again.".format(provider_name()))
+    return redirect("location_list" if request.user.is_authenticated else "login")
+
+
+@never_cache
+def oidc_welcome(request):
+    """The provider login isn't connected to an account: link one or create one?"""
+    _require_enabled()
+    pending = pending_login(request)
+    if not pending:
+        return _pending_expired(request)
+    if request.user.is_authenticated:
+        return redirect("oidc_link")
+    claims = pending["claims"]
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "cancel":
+            del request.session[_SESSION_PENDING]
+            return redirect("login")
+        if action == "create":
+            try:
+                user, identity = _create_account(claims)
+            except SignInRefused as e:
+                messages.error(request, str(e))
+                return redirect("oidc_welcome")
+            del request.session[_SESSION_PENDING]
+            return _sign_in(request, user, identity, claims, pending["next"], pending["id_token"])
+    return render(request, "registration/oidc_welcome.html", {
+        **_pending_context(pending),
+        "why_not_create": _why_not_create(claims),
+    })
+
+
+@never_cache
+@login_required
+def oidc_link(request):
+    """After logging in to an existing account: confirm linking the two."""
+    _require_enabled()
+    pending = pending_login(request)
+    if not pending:
+        return _pending_expired(request)
+    if request.method == "POST":
+        del request.session[_SESSION_PENDING]
+        if request.POST.get("action") == "link" and _connect(request, request.user, pending["claims"]) \
+                and pending["id_token"]:
+            request.session[_SESSION_ID_TOKEN] = pending["id_token"]
+        return redirect(pending["next"] or "location_list")
+    return render(request, "registration/oidc_link.html", _pending_context(pending))
 
 
 def provider_logout_url(request, id_token):

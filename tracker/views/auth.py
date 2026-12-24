@@ -18,7 +18,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from ..forms import RegisterForm
-from .. import push
+from .. import oidc, push
 from ..models import (
     EmailVerification,
     PendingRegistration,
@@ -99,7 +99,9 @@ def login_view(request):
     # The page opens on the login buttons; go straight to the password form
     # after a failed attempt, or when asked for (the no-JavaScript link).
     ctx = {"form": form, "next": nxt,
-           "show_password_form": request.method == "POST" or request.GET.get("method") == "password"}
+           "show_password_form": request.method == "POST" or request.GET.get("method") == "password",
+           # Logging in to link an existing account to a new SSO login.
+           "linking_sso": nxt == reverse("oidc_link") and oidc.pending_login(request) is not None}
     if request.method == "POST" and settings.OIDC_DISABLE_LOCAL_LOGIN:
         # Single sign-on only (OIDC_DISABLE_LOCAL_LOGIN): the form isn't shown
         # and a posted password is refused.

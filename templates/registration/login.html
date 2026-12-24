@@ -6,17 +6,20 @@
 <div class="min-h-[60vh] flex items-center justify-center">
   <div class="w-full max-w-sm">
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
-      <h1 class="text-2xl font-bold text-slate-900 text-center mb-6">Login</h1>
+      <h1 class="text-2xl font-bold text-slate-900 text-center {% if linking_sso %}mb-2{% else %}mb-6{% endif %}">Login</h1>
+      {% if linking_sso %}
+      <p class="text-sm text-slate-500 text-center mb-6">Log in to your existing Waypoint account. Next, you can link it to {{ OIDC_PROVIDER_NAME }}.</p>
+      {% endif %}
 
       {# Step 1: pick a method. Only the methods that apply are shown. #}
       <div id="login-methods" class="space-y-3{% if show_password_form %} hidden{% endif %}">
-        {% if OIDC_ENABLED %}
+        {% if OIDC_ENABLED and not linking_sso %}
         <a id="sso-login-btn" href="{% url 'oidc_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ btn }} {{ primary }}">
           SSO
         </a>
         {% endif %}
         {% if LOCAL_LOGIN_ENABLED %}
-        <button id="passkey-login-btn" type="button" class="{{ btn }} {% if OIDC_ENABLED %}{{ plain }}{% else %}{{ primary }}{% endif %}">
+        <button id="passkey-login-btn" type="button" class="{{ btn }} {% if OIDC_ENABLED and not linking_sso %}{{ plain }}{% else %}{{ primary }}{% endif %}">
           Passkey
         </button>
         <p id="passkey-login-error" role="alert" class="text-red-500 text-xs text-center hidden"></p>
@@ -52,8 +55,12 @@
       </div>
 
       <p class="text-sm text-slate-500 text-center mt-6">
+        {% if linking_sso %}
+        <a href="{% url 'oidc_welcome' %}" class="text-brand font-medium hover:underline">Back</a>
+        {% else %}
         No account?
         <a href="{% url 'register' %}" class="text-brand font-medium hover:underline">Register</a>
+        {% endif %}
       </p>
       {% endif %}
     </div>

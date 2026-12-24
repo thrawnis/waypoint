@@ -17,6 +17,8 @@ urlpatterns = [
     path("accounts/register/captcha/", tracker_views.captcha_image, name="captcha_image"),
     path("accounts/oidc/login/", tracker_oidc.oidc_login, name="oidc_login"),
     path("accounts/oidc/callback/", tracker_oidc.oidc_callback, name="oidc_callback"),
+    path("accounts/oidc/welcome/", tracker_oidc.oidc_welcome, name="oidc_welcome"),
+    path("accounts/oidc/link/", tracker_oidc.oidc_link, name="oidc_link"),
     path("accounts/oidc/connect/", tracker_oidc.oidc_connect, name="oidc_connect"),
     path("accounts/oidc/disconnect/", tracker_oidc.oidc_disconnect, name="oidc_disconnect"),
     path("", include("tracker.urls")),
